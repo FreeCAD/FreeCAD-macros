@@ -1,0 +1,375 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Brian Lovett
+#
+# ImageReferencePlane creates an XY image plane with a specified width.
+# Open a document, run the macro, choose the width in mm and pick a local
+# file to work offline. A new plane preserves the image aspect ratio.
+# Keep linked images on disk. Undo removes the plane, not the original.
+#
+# Optional generation sends a description and ratio to PixelDojo or
+# PixelRouter with the matching key. No model geometry, path or local file
+# is sent. The dialog asks for confirmation before a paid request. Use a
+# PixelRouter test key for sandbox samples. Copy the job ID to resume if
+# interrupted. Closing the dialog stops waiting, not provider billing.
+# New files go to ~/PixelStudio. Generated references are illustrative,
+# not calibrated measurements or engineering drawings.
+#
+# 0.1.0  Local import, optional text-to-image and job recovery.
+
+__Name__ = "Image Reference Plane"
+__Comment__ = "Place a local image or an optional generated reference with a specified width"
+__Author__ = "Brian Lovett"
+__Date__ = "2026-12-19"
+__Version__ = "0.1.0"
+__License__ = "MIT"
+__Web__ = "https://github.com/blovett80/FreeCAD-macros/tree/image-reference-plane/ImportExport"
+__Wiki__ = ""
+__Icon__ = ""
+__Xpm__ = ""
+__Help__ = "Open a document. Use Open image to work offline, or enter a description and provider key."
+__Status__ = "Alpha"
+__Requires__ = "FreeCAD with Image::ImagePlane and Python 3.8+"
+__Communication__ = "https://github.com/FreeCAD/FreeCAD-macros/issues/"
+__Files__ = ""
+
+import json
+import os
+import queue
+import re
+import threading
+import uuid
+from http.client import HTTPSConnection
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+try:
+    from PySide import QtCore, QtGui, QtWidgets
+except ImportError:
+    from PySide import QtCore, QtGui
+    QtWidgets = QtGui
+
+
+def request(key, path, body=None, token=None):
+    router = key.startswith("pr_")
+    conn = HTTPSConnection("pixelrouter.ai" if router else "pixeldojo.ai", timeout=25)
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    if token:
+        headers["Idempotency-Key"] = token
+    try:
+        conn.request(
+            "POST" if body else "GET",
+            ("/v1/" if router else "/api/v1/") + path,
+            json.dumps(body) if body else None,
+            headers,
+        )
+        res = conn.getresponse()
+        if not 200 <= res.status < 300:
+            raise ValueError()
+        data = json.loads(res.read(524288))
+        if router and data.get("sandbox") is not key.startswith("pr_test_"):
+            raise ValueError()
+        return data
+    except Exception:
+        raise RuntimeError(
+            "Request failed. Check provider activity before submitting again."
+        ) from None
+    finally:
+        conn.close()
+
+
+def result(key, row, expected=None):
+    router = key.startswith("pr_")
+    ident = row.get("id" if router else "jobId") or expected
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", ident or "") or (
+        expected and ident != expected
+    ):
+        raise ValueError("Unexpected receipt. Check activity before retrying.")
+    status = row.get("status")
+    data = dict(job_id=ident, status=status, sandbox=key.startswith("pr_test_"))
+    if status == "completed":
+        output = row.get("output") or {}
+        url = (
+            output
+            if router
+            else (output.get("images") or [None])[0]
+        )
+        if data["sandbox"] and isinstance(url, str) and url.startswith("/media/"):
+            url = "https://pixelrouter.ai" + url
+        if (
+            not isinstance(url, str)
+            or urlsplit(url).scheme != "https"
+            or not urlsplit(url).hostname
+        ):
+            raise ValueError("No media URL. Check receipt " + ident)
+        data["url"] = url
+    return data
+
+
+def lookup(key, job_id):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", job_id):
+        raise ValueError("Invalid job ID")
+    return result(
+        key,
+        request(key, ("generations/" if key.startswith("pr_") else "jobs/") + job_id),
+        job_id,
+    )
+
+
+def download(url):
+    parts = urlsplit(url)
+    if (
+        parts.scheme != "https"
+        or parts.netloc
+        not in (
+            "pixelrouter.ai",
+            "pixeldojo.ai",
+            "cdn.pixeldojo.ai",
+            "temp.pixeldojo.ai",
+        )
+        or not parts.path.startswith("/")
+    ):
+        raise ValueError(
+            "Unsupported media host. Retrieve the file from your provider."
+        )
+    conn = HTTPSConnection(parts.hostname, timeout=25)
+    try:
+        conn.request("GET", parts.path + ("?" + parts.query if parts.query else ""))
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Download failed. Check the job again.")
+        prefix = response.read(12)
+        if prefix.startswith(b"\x89PNG\r\n\x1a\n"):
+            ext = ".png"
+        elif prefix.startswith(b"\xff\xd8\xff"):
+            ext = ".jpg"
+        elif prefix.startswith(b"RIFF") and prefix[8:] == b"WEBP":
+            ext = ".webp"
+        else:
+            raise ValueError("Expected PNG, JPEG or WebP.")
+        limit = 32 * 1024 * 1024
+        content = prefix + response.read(limit - len(prefix) + 1)
+        if len(content) > limit:
+            raise ValueError("Media exceeds the download limit.")
+        return ext, content
+    finally:
+        conn.close()
+
+
+def generate(provider, key, prompt, ratio, receipt, approved, events, stop):
+    router = provider == "PixelRouter"
+    if router != key.startswith("pr_") or not re.fullmatch(r"[!-~]{1,512}", key):
+        raise ValueError("Check the provider and key.")
+    if router and not re.fullmatch(r"pr_(test_[a-f0-9]{48}|live_[a-f0-9]{64})", key):
+        raise ValueError("Invalid PixelRouter key.")
+    if receipt:
+        row = lookup(key, receipt)
+    else:
+        if not prompt or not (approved or key.startswith("pr_test_")):
+            raise ValueError("Enter a prompt and confirm the charge.")
+        body = dict(prompt=prompt, aspect_ratio=ratio)
+        path = "models/p-image/run"
+        if router:
+            path = "generations"
+            body.update(type="image", model="auto", max_cost=0.25)
+            for _ in range(2):
+                if stop.is_set():
+                    return
+                quote = request(key, "quotes", body)
+                cost = quote.get("cost_usd")
+                model = quote.get("model", "")
+                if (
+                    quote.get("type") != "image"
+                    or not re.fullmatch(r"[\w.-]+/[\w.-]+", model)
+                    or body["model"] not in ("auto", model)
+                    or type(cost) not in (float, int)
+                    or not 0 <= cost <= body["max_cost"]
+                ):
+                    raise ValueError("Invalid quote or price above limit.")
+                body.update(model=model, max_cost=cost or 0.000001)
+        if stop.is_set():
+            return
+        row = result(key, request(key, path, body, str(uuid.uuid4())))
+    ident = row["job_id"]
+    events.put(("receipt", ident))
+    for _ in range(120):
+        if stop.is_set():
+            return
+        if row["status"] == "completed":
+            suffix, data = download(row["url"])
+            if stop.is_set():
+                return
+            folder = Path.home() / "PixelStudio"
+            folder.mkdir(mode=0o700, exist_ok=True)
+            path = folder / ("reference-" + uuid.uuid4().hex + suffix)
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+                out.write(data)
+            events.put(("image", str(path)))
+            return
+        if row["status"] in ("failed", "expired", "cancelled", "canceled"):
+            raise ValueError("Generation failed. Check provider activity.")
+        if stop.wait(3):
+            return
+        row = lookup(key, ident)
+    raise ValueError("Still running. Resume with the job ID.")
+
+
+def worker(events, stop, args):
+    try:
+        generate(*args, events, stop)
+    except (RuntimeError, ValueError) as error:
+        events.put(("error", str(error)))
+    except Exception:
+        events.put(("error", "Check provider activity and the PixelStudio folder."))
+
+
+def insert_plane(doc, path, width):
+    reader = QtGui.QImageReader(path)
+    size = reader.size()
+    if not reader.canRead() or not size.isValid() or size.isEmpty() or size.width() * size.height() > 32000000:
+        raise ValueError("Choose a valid image up to 32 megapixels.")
+    if reader.read().isNull():
+        raise ValueError("Cannot decode the image.")
+    doc.openTransaction("Place image reference")
+    try:
+        plane = doc.addObject("Image::ImagePlane", "ImageReference")
+        plane.ImageFile = path
+        plane.XSize = width
+        plane.YSize = width * size.height() / size.width()
+        doc.recompute()
+        doc.commitTransaction()
+    except Exception:
+        doc.abortTransaction()
+        raise
+
+
+class ReferenceDialog(QtWidgets.QDialog):
+    def __init__(self, doc):
+        super().__init__(Gui.getMainWindow())
+        self.doc = doc
+        self.setWindowTitle("Image reference plane")
+        form = QtWidgets.QFormLayout(self)
+        self.width_mm = QtWidgets.QDoubleSpinBox()
+        self.width_mm.setRange(0.01, 1000000)
+        self.width_mm.setValue(100)
+        form.addRow("Width (mm)", self.width_mm)
+        self.local = QtWidgets.QPushButton("Open image…")
+        self.local.clicked.connect(self.choose_file)
+        form.addRow("Offline", self.local)
+        self.provider = QtWidgets.QComboBox()
+        self.provider.addItems(["PixelDojo", "PixelRouter"])
+        form.addRow("Optional generation", self.provider)
+        self.key = QtWidgets.QLineEdit()
+        self.key.setEchoMode(QtWidgets.QLineEdit.Password)
+        form.addRow("API key", self.key)
+        self.prompt = QtWidgets.QLineEdit()
+        self.prompt.setMaxLength(1800)
+        form.addRow("Description", self.prompt)
+        self.ratio = QtWidgets.QComboBox()
+        self.ratio.addItems(["1:1", "16:9", "9:16"])
+        form.addRow("Aspect ratio", self.ratio)
+        self.create = QtWidgets.QPushButton("Generate and place")
+        self.create.clicked.connect(lambda: self.start(False))
+        form.addRow(self.create)
+        self.receipt = QtWidgets.QLineEdit()
+        form.addRow("Job ID", self.receipt)
+        self.resume = QtWidgets.QPushButton("Resume and place")
+        self.resume.clicked.connect(lambda: self.start(True))
+        form.addRow(self.resume)
+        self.provider.currentIndexChanged.connect(self.reset_fields)
+        self.status = QtWidgets.QLabel("Generation sends your description and key to the selected provider. Files stay in ~/PixelStudio.")
+        self.status.setWordWrap(True)
+        self.status.setTextFormat(QtCore.Qt.PlainText)
+        form.addRow(self.status)
+        self.events = queue.Queue()
+        self.stop = threading.Event()
+        self.timer = QtCore.QTimer(self)
+        self.timer.timeout.connect(self.check)
+        self.finished.connect(self.shutdown)
+        for button in (self.create, self.local, self.resume):
+            button.setAutoDefault(False)
+
+    def shutdown(self, result_code):
+        self.stop.set()
+        self.timer.stop()
+        self.key.clear()
+
+    def reset_fields(self, index):
+        self.key.clear()
+        self.receipt.clear()
+
+    def choose_file(self):
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Open image", "", "Images (*.jpg *.jpeg *.png *.webp)"
+        )
+        if path:
+            self.place(path)
+
+    def place(self, path):
+        try:
+            if App.ActiveDocument != self.doc:
+                raise ValueError("Return to the original document.")
+            insert_plane(self.doc, path, self.width_mm.value())
+            self.accept()
+        except Exception as error:
+            self.status.setText(str(error))
+
+    def busy(self, state):
+        for control in (self.local, self.key, self.prompt, self.create, self.resume,
+                        self.provider, self.ratio, self.width_mm):
+            control.setEnabled(not state)
+        self.receipt.setReadOnly(state)
+
+    def start(self, resume):
+        provider = self.provider.currentText()
+        key = self.key.text().strip()
+        prompt = self.prompt.text().strip()
+        receipt = self.receipt.text().strip() if resume else ""
+        if not key or not (receipt if resume else prompt):
+            self.status.setText("Enter a key and a description or recovery ID.")
+            return
+        approved = False
+        if not resume and not key.startswith("pr_test_"):
+            box = QtWidgets.QMessageBox
+            rate = "up to USD 0.25" if provider == "PixelRouter" else "credits at the current P-Image rate"
+            answer = box.question(self, "Confirm charge", "Generate one image using " + rate + "?",
+                                  box.Yes | box.No, box.No)
+            if answer != box.Yes:
+                return
+            approved = True
+        self.receipt.setText(receipt)
+        self.busy(True)
+        self.status.setText("Copy the job ID for recovery. Closing does not cancel a submitted job.")
+        args = (provider, key, prompt, self.ratio.currentText(), receipt, approved)
+        threading.Thread(target=worker, args=(self.events, self.stop, args), daemon=True).start()
+        self.timer.start(150)
+
+    def check(self):
+        try:
+            kind, value = self.events.get_nowait()
+        except queue.Empty:
+            return
+        if kind == "receipt":
+            self.receipt.setText(value)
+            return
+        self.timer.stop()
+        self.busy(False)
+        if kind == "image":
+            self.place(value)
+        else:
+            self.status.setText(value)
+
+
+def run():
+    doc = App.ActiveDocument
+    if doc is None:
+        QtWidgets.QMessageBox.warning(Gui.getMainWindow(), "Image reference plane", "Open a document first.")
+        return
+    dialog = ReferenceDialog(doc)
+    dialog.exec_()
+    dialog.deleteLater()
+
+
+run()
