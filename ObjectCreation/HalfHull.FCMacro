@@ -394,9 +394,9 @@ class HullCrossSection:
 		# - make a direct copy for the starboard half-hull
 		# - negate the X coordinates for the Port side
 		# - append a negated reversed copy to each starboard piece for the complete hull
-		self.geometryS =	list()
-		self.geometryP =	list()
-		self.geometryC =	list()
+		self.geometryS =	[]
+		self.geometryP =	[]
+		self.geometryC =	[]
 		#grab the endPoint which will be used for covering the half-hull model
 		epX = max(self.sketch.Geometry[-1].StartPoint.x, self.sketch.Geometry[-1].EndPoint.x)
 		epY = self.yPos
@@ -459,7 +459,7 @@ class HullCrossSection:
 		# 1) reverse segment order of starboard side
 		# 2 copy port side geometry
 		segCnt = len(self.sketch.Geometry)
-		completeGeometry = list()
+		completeGeometry = []
 		for i in range(segCnt):
 			completeGeometry.append(self.reverseLineDirection(self.geometryS[segCnt-1-i]))
 		for i in range(segCnt):
@@ -978,7 +978,7 @@ def eqRotation(rotationA, rotationB, eps=0.0001):
 
 def resetSketchesVisibility():
 	# set Visibility on all Sketches to False
-	openWindows = list()
+	openWindows = []
 	if starboardHHFlag:
 		openWindows.append(outputWorkspaceS)
 	if portHHFlag:
@@ -1067,7 +1067,7 @@ defaultDir = FreeCAD.ConfigGet("UserHomePath")
 
 # code ***********************************************************************************
 allCrossSections	= {}
-crossSections		= list()
+crossSections		= []
 docSrc				= None
 global keepSourceOpenFlag
 keepSourceOpenFlag	= False
