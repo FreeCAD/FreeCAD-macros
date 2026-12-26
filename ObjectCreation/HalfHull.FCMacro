@@ -5,6 +5,11 @@
 #
 ################################
 
+__Name__ = 'Half Hull'
+__Author__ = 'piffpoof'
+__License__ = 'CC-BY-3.0'
+__Wiki__ = 'https://wiki.freecad.org/Macro_Half-Hull_Model'
+
 import FreeCAD
 from FreeCAD import Base, Draft
 import Part, PartGui, sys, math, collections

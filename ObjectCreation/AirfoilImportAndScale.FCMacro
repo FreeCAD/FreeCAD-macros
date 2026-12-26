@@ -14,7 +14,7 @@ __Comment__ = 'Imports and scales an Airfoil in the form of a Draft Wire (DWire)
 __Author__ = "quick61"
 __Version__ = '2.1.2'
 __Date__ = '2024-01-14'
-__License__ = ''
+__License__ = 'CC-BY-3.0'
 __Web__ = 'http://forum.freecad.org/viewtopic.php?f=22&t=5554'
 __Wiki__ = 'http://www.freecad.org/wiki/Macro_Airfoil_Import_%26_Scale'
 __Icon__ = ''
