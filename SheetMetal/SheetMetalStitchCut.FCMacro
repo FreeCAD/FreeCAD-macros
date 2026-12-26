@@ -1,13 +1,3 @@
-import FreeCAD as app
-import FreeCADGui as gui
-import Part
-
-# Import FreeCAD's PySide that points to the appropriate version.
-from PySide.QtWidgets import (
-    QDialog, QDoubleSpinBox, QSpinBox,
-    QFormLayout, QLabel, QDialogButtonBox, QMessageBox
-)
-
 """
 SheetMetalStitchCut.FCMacro
 
@@ -18,6 +8,16 @@ Description:
     offsets, gap between cuts, and number of cuts. The macro will calculate the
     cut lengths and insert them directly into the sketch.
 """
+
+import FreeCAD as app
+import FreeCADGui as gui
+import Part
+
+# Import FreeCAD's PySide that points to the appropriate version.
+from PySide.QtWidgets import (
+    QDialog, QDoubleSpinBox, QSpinBox,
+    QFormLayout, QLabel, QDialogButtonBox, QMessageBox
+)
 
 # --- Macro Metadata ---
 __Name__ = "StitchCut"
