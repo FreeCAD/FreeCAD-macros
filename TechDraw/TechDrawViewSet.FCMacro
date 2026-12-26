@@ -50,7 +50,7 @@ def set_view():
         try:
             tech_view.Direction = view_dir
         except AttributeError:
-            fc.app.Console.PrintMessage('"{}" is not a TechDraw View, ignoring\n'.format(tech_view.Label))
+            fc.app.Console.PrintMessage(f'"{tech_view.Label}" is not a TechDraw View, ignoring\n')
 
 if __name__ == '__main__':
     set_view()

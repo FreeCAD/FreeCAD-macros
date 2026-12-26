@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 ##########################################################################################
 #####				L I C E N S E					     #####
@@ -1695,7 +1694,7 @@ class AeroFoilDialog:
         except Exception:
             pass
         try:
-            self.loadedFile = open(self.loadedFilePath[0], "r")
+            self.loadedFile = open(self.loadedFilePath[0])
         except Exception:
             self.loadedFile = ""
         if self.loadedFile == "":

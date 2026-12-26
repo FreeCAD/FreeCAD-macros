@@ -68,7 +68,7 @@ class MeasureCircle:
             subshape = getattr(shape, sub)
         except:
             app.Console.PrintMessage(
-                '"{}" is not a subshape of "{}"\n'.format(sub, shape))
+                f'"{sub}" is not a subshape of "{shape}"\n')
             return
         if subshape.ShapeType == 'Vertex':
             self.add_point(o, subshape)
@@ -124,8 +124,8 @@ class MeasureCircle:
             # line = Part.makeLine(c.Center, c.Center + c.XAxis * c.Radius)
             # obj = app.ActiveDocument.addObject('Part::Feature', 'Radius')
             # obj.Shape = line
-            app.Console.PrintMessage('Diameter: {} mm\n'.format(2 * c.Radius))
-            app.Console.PrintMessage('Radius: {} mm\n'.format(c.Radius))
+            app.Console.PrintMessage(f'Diameter: {2 * c.Radius} mm\n')
+            app.Console.PrintMessage(f'Radius: {c.Radius} mm\n')
             app.Console.PrintMessage(
                 'Center: (X, Y, Z) = ({}, {}, {})\n'.format(
                     *list(c.Location)))

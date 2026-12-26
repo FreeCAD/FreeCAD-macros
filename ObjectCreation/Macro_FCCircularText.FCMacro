@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 ***************************************************************************
 *   Copyright (c) 2014 2015 <mario52>                                     *
@@ -207,7 +206,7 @@ except AttributeError:
     def _translate(context, text, disambig):
         return QtGui.QApplication.translate(context, text, disambig)
 
-class Ui_MainWindow(object):
+class Ui_MainWindow:
 
     def setupUi(self, MainWindow):
         self.window = MainWindow
@@ -1443,7 +1442,7 @@ class Ui_MainWindow(object):
 
         ####Info################################################
         App.Console.PrintMessage((PolicePath)+"\n")
-        App.Console.PrintMessage(u"texte        " + unicode(texte)+"\n")
+        App.Console.PrintMessage("texte        " + unicode(texte)+"\n")
         App.Console.PrintMessage("rayon         " + str(rayon)+"\n")
         App.Console.PrintMessage("rotation      " + str(rotation)+"\n")
         App.Console.PrintMessage("SizeCaractere " + str(SizeCaractere)+"\n")

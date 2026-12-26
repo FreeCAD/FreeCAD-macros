@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Macro GT2/GT3/GT5 Timing Gear Creator for FreeCAD."""
 #
 # -----------------------------------------------------------------------------
@@ -108,7 +107,7 @@ def _bisector_vector(v1, v2, m):
 # -----------------------------------
 # QT Window Class
 # -----------------------------------
-class TimingGearWindow(object):
+class TimingGearWindow:
 
     def __init__(self, main_window):
         self.with_shaft = True
@@ -626,7 +625,7 @@ class TimingGearWindow(object):
         self.shaft_diam_spin.setMaximum(self.max_shaft_diameter)
         self.with_shaft_check.setText(_tr('TimingGear',
                                           'Add shaft\n(max '
-                                          + '{0:.2f}'.format(self.max_shaft_diameter)
+                                          + f'{self.max_shaft_diameter:.2f}'
                                           + ' mm)'))
         self.base_diam_spin.setValue(self.max_shaft_diameter)
         self.top_diam_spin.setValue(self.max_shaft_diameter)
@@ -650,7 +649,7 @@ class TimingGearWindow(object):
                 break
 
         if not found:
-            msg = 'Could not find valid key values for shaft radius: {}'.format(shaft_diameter)
+            msg = f'Could not find valid key values for shaft radius: {shaft_diameter}'
             self._error_dialog(msg)
             self.with_key = False
             self.checkKeyHub.setText(_tr('TimingGear', 'Add key hub'))
@@ -677,7 +676,7 @@ class TimingGearWindow(object):
     def _on_create_clicked(self):
         if 5 <= self.tooth_count <= 360:
             gear_type = str(self.type_combo.currentText())
-            app.Console.PrintMessage('Creating Gear {}\n'.format(gear_type))
+            app.Console.PrintMessage(f'Creating Gear {gear_type}\n')
             if gear_type == 'GT2':
                 data = dict(self.gt2)
             elif gear_type == 'GT3':

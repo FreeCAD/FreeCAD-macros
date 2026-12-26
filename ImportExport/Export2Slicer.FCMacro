@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Opens current visible objects in Slic3r. One can use different slicing software
 
 __Title__ = '3D Print / Slice'
@@ -113,4 +112,4 @@ def main():
 try:
     main()
 except Exception as e:
-    app.Console.PrintError('Export2Slicer: ERROR: {}\n'.format(e))
+    app.Console.PrintError(f'Export2Slicer: ERROR: {e}\n')

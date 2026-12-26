@@ -31,7 +31,7 @@ AppPart: DO  # TypeId == 'App::Part'.
 DOList: Iterable[DO]
 
 
-def deep_copy(doc: Optional[app.Document] = None):
+def deep_copy(doc: app.Document | None = None):
     """Copy the shape of the selected objects.
 
     Parameters
@@ -57,7 +57,7 @@ def deep_copy(doc: Optional[app.Document] = None):
         deep_copy_part(sel_object.Object, doc)
 
 
-def deep_copy_part(part: AppPart, doc: Optional[app.Document] = None):
+def deep_copy_part(part: AppPart, doc: app.Document | None = None):
     """Copy the shape of a "App::Part" object.
 
     Parameters

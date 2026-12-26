@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # (c) microelly 2015
 
 __Name__ = 'Foto'
@@ -62,4 +61,4 @@ width = bbox.XMax - bbox.XMin
 height = bbox.YMax - bbox.YMin
 
 foto(fn, width, height, px, py, res)
-os.system('xdg-open {}'.format(fn))
+os.system(f'xdg-open {fn}')

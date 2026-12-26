@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 #***************************************************************************
 #*                                                                         *
 #*   Copyright (c) 2018 Chakkree Tiyawongsuwan                             *
@@ -47,7 +46,6 @@ This macro adds a browser window to the FreeCAD interface, from
 which you can browse and add items from the library to the current TechDraw
 page by double clicking.
 """
-from __future__ import division
 
 __Name__ = 'FreeCAD Symbols Library'
 __Author__ = 'Yorik van Havre, Chakkree Tiyawongsuwan, Gaël Écorchard'

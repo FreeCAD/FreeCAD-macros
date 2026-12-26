@@ -44,7 +44,7 @@ class ConfigParams:
 class GetConfigParams(QtGui.QDialog):
 	""""""
 	def __init__(self):
-		super(GetConfigParams, self).__init__()
+		super().__init__()
 		self.initUI()
 	def initUI(self):
 		self.configParams			= ConfigParams()

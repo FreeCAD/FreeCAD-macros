@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 __Name__ = 'LasercutterSVGExport'
 __Comment__ = 'Creates contour lines for all selected objects and arranges them on a TechDraw page'
 __Author__ = 'christi'
