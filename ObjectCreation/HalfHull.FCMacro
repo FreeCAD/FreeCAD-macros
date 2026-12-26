@@ -164,15 +164,15 @@ class GetConfigParams(QtGui.QDialog):
 		self.popupItemsS = OrderedDict([("1",""),("2",""),("3",""),("4",""),("5",""),("6",""),("7",""),("8",""),("9",""),("10","")])
 		# set up pop-up menu of bulkheads to skip bulkheads at bow
 		self.skipAtBowPop = QtGui.QComboBox(self)
-		self.skipAtBowPop.addItems(self.popupItemsB.keys())
-		self.skipAtBowPop.setCurrentIndex(self.popupItemsB.keys().index(skipAtBowDefault))
+		self.skipAtBowPop.addItems(list(self.popupItemsB))
+		self.skipAtBowPop.setCurrentIndex(list(self.popupItemsB).index(skipAtBowDefault))
 		self.skipAtBow = skipAtBowDefault
 		self.skipAtBowPop.move(490, 200)
 		self.skipAtBowPop.activated[str].connect(self.onSkipBowActivated)
 		# set up pop-up menu of bulkheads to skip bulkheads at stern
 		self.skipAtSternPop = QtGui.QComboBox(self)
-		self.skipAtSternPop.addItems(self.popupItemsS.keys())
-		self.skipAtSternPop.setCurrentIndex(self.popupItemsS.keys().index(skipAtSternDefault))
+		self.skipAtSternPop.addItems(list(self.popupItemsS))
+		self.skipAtSternPop.setCurrentIndex(list(self.popupItemsS).index(skipAtSternDefault))
 		self.skipAtStern = skipAtSternDefault
 		self.skipAtSternPop.move(490, 230)
 		self.skipAtSternPop.activated[str].connect(self.onSkipSternActivated)
@@ -564,7 +564,7 @@ def createBulkheads(aDictionary):
 	userAction = None
 
 	docKey = findOpenDocumentName(outputWorkspaceB)
-	print docKey
+	print(docKey)
 	if docKey!=None:
 		reply = QtGui.QMessageBox.question(None, "",
 			"The previous 'Bulkheads' output file is still open, close it",
@@ -798,13 +798,13 @@ def createPlaqueCover():
 		# build a list of the points that start/end the segments
 		pointList = []
 		pointList.append(lineAlongPlaqueToSplit.StartPoint)
-		print lineAlongPlaqueToSplit.StartPoint
+		print(lineAlongPlaqueToSplit.StartPoint)
 		for i in range(1, segmentCount):
 			pointList.append(lineAlongPlaqueToSplit.value((i)*lapSection))
-			print lineAlongPlaqueToSplit.value((i)*lapSection)
+			print(lineAlongPlaqueToSplit.value((i)*lapSection))
 		pointList.append(lineAlongPlaqueToSplit.EndPoint)
-		print lineAlongPlaqueToSplit.EndPoint
-		print
+		print(lineAlongPlaqueToSplit.EndPoint)
+		print()
 		# iterate the list of points from the first segment to the last
 		# do stemline first as it is in the YZ plane (cross-sections are in the XZ plane)
 		a=FreeCAD.ActiveDocument.addObject('Part::Line', 'cs1k')
@@ -970,7 +970,7 @@ def eqRotation(rotationA, rotationB, eps=0.0001):
 	for i in range(0, 4):
 		#print str(rotationA.Q[i]) + "#" + str(rotationB.Q[i])
 		if rotationA.Q[i] == 0:
-			if rotationB.Q[i] <> 0:
+			if rotationB.Q[i] != 0:
 				eqFlag = False
 		elif abs(abs(rotationA.Q[i])-abs(rotationB.Q[i]))/abs(rotationA.Q[i]) > eps:
 			eqFlag = False
@@ -1148,8 +1148,8 @@ if configParams.result != userCancelled:
 		# discard sketches with wrong number of points
 		# i.e. cross-sections that have a different number
 		# of points than the stemline
-		for key, cs in allCrossSections.items():
-			if cs.geometryCount <> stemlineSegmentCount:
+		for key, cs in list(allCrossSections.items()):
+			if cs.geometryCount != stemlineSegmentCount:
 				FreeCAD.Console.PrintMessage("Discard for wrong number of segments for '" + str(allCrossSections[key].label) + "'\n")
 				del allCrossSections[key]
 
