@@ -3,14 +3,12 @@
 import os
 import FreeCAD as app
 import FreeCADGui as gui
-from FreeCAD import Vector, Rotation
+from FreeCAD import Placement, Vector, Rotation
 import Part
 import math
 
 
 iconPath = os.path.dirname(__file__)
-
-epsilon = 1e-7
 
 class LasercutterTechdrawExportItem:
     def __init__(self,
@@ -30,10 +28,13 @@ class LasercutterTechdrawExportItem:
     def execute(self, fp):
         '''Do something when doing a recomputation, this method is mandatory'''
         if fp.Part and fp.Normal and (not self.updating):
-            self.make_outline(fp)
+            self.updating = True
+            try:
+                self.make_outline(fp)
+            finally:
+                self.updating = False
 
     def make_outline(self, fp):
-        self.updating = True
         outline = None
 
         if fp.Method == '2D':
@@ -70,26 +71,16 @@ class LasercutterTechdrawExportItem:
             else:
                 fp.Normal = self.getNormal(outline)
 
-        fp.Shape = Part.Compound(outline.Wires)
-        fp.Label = fp.Part.Label + ' offset'
-        fp.Placement = outline.Placement
-
-        if fp.Placement.Rotation.Axis.z < 0:
-            fp.Placement.Rotation.Axis = fp.Placement.Rotation.Axis * -1
-
-        if fp.Method != 'normal':
-            fp.Normal = self.getNormal(fp)
-
         if fp.Normal.z < 0:
             fp.Normal = fp.Normal * -1
 
-        rotation_to_apply = Rotation(fp.Normal, Vector(0, 0, 1))
-        new_rotation = rotation_to_apply.multiply(fp.Placement.Rotation)
-        fp.Placement.Rotation = new_rotation
+        # The wires already contain the placement of the part, so only the
+        # rotation that lays the outline flat has to be applied.
+        fp.Shape = Part.Compound(outline.Wires)
+        fp.Label = fp.Part.Label + ' offset'
+        fp.Placement = Placement(Vector(0, 0, 0), Rotation(fp.Normal, Vector(0, 0, 1)))
 
         self.rotate_biggest_side_up(fp)
-
-        self.updating = False
 
     def get_biggest_face(self, shape):
         max_area = 0
@@ -122,15 +113,12 @@ class LasercutterTechdrawExportItem:
 
         fp.Placement.Rotation = r_best
 
-    def getNormal(self, obj):
-        if hasattr(obj, 'Dir'):
-            return obj.Dir
-        else:
-            bbox = obj.Shape.BoundBox
-            if bbox.XLength < epsilon: return Vector(1.0,0.0,0.0)
-            elif bbox.YLength < epsilon: return Vector(0.0,1.0,0.0)
-            elif bbox.ZLength < epsilon: return Vector(0.0,0.0,1.0)
-            return obj.Placement.Rotation.multVec(Vector(0, 0, 1))
+    def getNormal(self, shape):
+        '''Return the normal of the plane that contains a shape without faces'''
+        plane = shape.findPlane()
+        if plane:
+            return plane.Axis
+        return Vector(0, 0, 1)
 
 
 class LasercutterTechdrawExportItemViewProvider:
@@ -141,7 +129,7 @@ class LasercutterTechdrawExportItemViewProvider:
 
     def getIcon(self):
         '''Return the icon which will FreeCADear in the tree view. This method is optional and if not defined a default icon is shown.'''
-        return (os.path.join(iconPath, 'LasercutterTechdrawExport.svg'))
+        return os.path.join(os.path.dirname(iconPath), 'LasercutterSVGExport.svg')
 
     def attach(self, vobj):
         '''Setup the scene sub-graph of the view provider, this method is mandatory'''
@@ -154,7 +142,7 @@ class LasercutterTechdrawExportItemViewProvider:
 
     def claimChildren(self):
         '''Return a list of objects that will be modified by this feature'''
-        pass
+        return []
 
     def onDelete(self, feature, subelements):
         '''Here we can do something when the feature will be deleted'''
@@ -223,16 +211,25 @@ def selected_to_techdraw(doc, offsets, techdraw, BeamWidth):
         x = x + bsize.x + BeamWidth
 
 def makeLasercutterTechdrawExport(parts, BeamWidth = 0.2, doc = app.activeDocument(), method = 'auto', normal = Vector(0, 0, 0)):
-    if len(parts) == 0: return
+    usable_parts = []
+    for p in parts:
+        if hasattr(p, 'Shape') and not p.Shape.isNull():
+            usable_parts.append(p)
+        else:
+            app.Console.PrintWarning(f'{p.Label} has no shape, ignoring\n')
+    if len(usable_parts) == 0: return
 
+    doc.openTransaction('Lasercutter SVG export')
     techdraw = doc.addObject('TechDraw::DrawPage','LasercutterTechdraw')
     template = doc.addObject('TechDraw::DrawSVGTemplate','Template')
     techdraw.Template = template
     doc.recompute()
 
-    for p in parts:
-        if len(p.Shape.Solids) > 1:
-            for sol in p.Shape.Solids:
+    for p in usable_parts:
+        # Properties cannot link to objects in other documents, so those are copied.
+        is_external = p.Document != doc
+        if is_external or len(p.Shape.Solids) > 1:
+            for sol in p.Shape.Solids or [p.Shape]:
                 sfp = doc.addObject('Part::Feature', p.Label)
                 sfp.Shape = Part.Shape(sol)
                 sfp.ViewObject.hide()
@@ -243,6 +240,7 @@ def makeLasercutterTechdrawExport(parts, BeamWidth = 0.2, doc = app.activeDocume
             addLasercutterTechdrawItem(techdraw, p, BeamWidth, doc, method, normal)
 
     doc.recompute()
+    doc.commitTransaction()
     techdraw.ViewObject.show()
     return techdraw
 
