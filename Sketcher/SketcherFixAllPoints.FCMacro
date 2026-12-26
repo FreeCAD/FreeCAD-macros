@@ -1,14 +1,3 @@
-__Name__ = 'SketcherFixAllPoints'
-__Author__ = 'edi'
-__Version__ = '0.0.3'
-__Date__  = '2021-11-20'
-__License__ = 'LGPL v2'
-__Web__ = 'https://forum.freecad.org/viewtopic.php?f=13&t=52451'
-__Icon__ = ''
-__Help__ = 'Open a sketch. Start the macro. All geometry is fixed by constraints.'
-__Status__ = 'Stable'
-__Requires__ = 'e.g. FreeCAD >= v0.19'
-__Files__ = 'SketcherFixAllPoints.svg'
 """
 This macro is intended to constrain automatically created, incompletely contrained sketches.
 The sketches usually have been imported from IGES, STEP or DXF files.
@@ -26,6 +15,18 @@ Hint: The created sketch may be over constrained. In this case drag an element.
 The redundant constraints will be deleted automatically.
 
 """
+
+__Name__ = 'SketcherFixAllPoints'
+__Author__ = 'edi'
+__Version__ = '0.0.3'
+__Date__  = '2021-11-20'
+__License__ = 'LGPL v2'
+__Web__ = 'https://forum.freecad.org/viewtopic.php?f=13&t=52451'
+__Icon__ = ''
+__Help__ = 'Open a sketch. Start the macro. All geometry is fixed by constraints.'
+__Status__ = 'Stable'
+__Requires__ = 'e.g. FreeCAD >= v0.19'
+__Files__ = 'SketcherFixAllPoints.svg'
 
 from typing import List
 

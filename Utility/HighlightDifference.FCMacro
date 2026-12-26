@@ -1,11 +1,9 @@
-# -*- coding: utf-8 -*-
 """
 Compute the difference between two shapes. Additions are marked red, removals
 are marked green. Both original parts will be half transparent. The volume of
 the additions and removals are printed in the console.
 """
 
-from __future__ import unicode_literals
 
 __Name__ = 'Highlight Difference'
 __Comment__ = 'Compute the difference between two shapes'
@@ -92,11 +90,11 @@ def main():
             label_a, label_b))
 
     added = app.ActiveDocument.addObject('Part::Feature')
-    added.Label = 'Addition ({} − {})'.format(label_a, label_b)
+    added.Label = f'Addition ({label_a} − {label_b})'
     added.Shape = shape_addition
     added.ViewObject.ShapeColor = (1.0, 0.0, 0.0, 1.0)
     removed = app.ActiveDocument.addObject('Part::Feature')
-    removed.Label = 'Removal ({} − {})'.format(label_b, label_a)
+    removed.Label = f'Removal ({label_b} − {label_a})'
     removed.Shape = shape_removal
     removed.ViewObject.ShapeColor = (0.0, 0.5, 0.0, 1.0)
 

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 __Name__ = 'BoxCreator'
 __Comment__ = 'Creates a box with interlocked notches'
 __Author__ = 'christi'

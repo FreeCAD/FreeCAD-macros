@@ -7,7 +7,7 @@ try:
      shape1=s[0].Shape
      shape2=s[1].Shape
 except:
-     print "Wrong selection"
+     print("Wrong selection")
 
 traj = Part.Wire([shape1])
 section = Part.Wire([shape2])

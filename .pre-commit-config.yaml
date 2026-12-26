@@ -12,15 +12,24 @@
 #
 # See https://github.com/pre-commit/pre-commit for more information.
 # See https://pre-commit.com/hooks.html for more hooks.
+#
+# pre-commit does not recognise .FCMacro files as Python, so by default its Python
+# hooks skip them. Every Python hook here needs the "types" and "files" overrides.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: check-added-large-files
       - id: check-ast
+        types: [file]
+        files: '(?i)\.(py|fcmacro)$'
       - id: check-builtin-literals
+        types: [file]
+        files: '(?i)\.(py|fcmacro)$'
       - id: check-case-conflict
       - id: check-docstring-first
+        types: [file]
+        files: '(?i)\.(py|fcmacro)$'
       # - id: check-illegal-windows-names
       - id: check-json
       - id: check-merge-conflict
@@ -29,6 +38,8 @@ repos:
       - id: check-xml
       - id: check-yaml
       - id: debug-statements
+        types: [file]
+        files: '(?i)\.(py|fcmacro)$'
       - id: destroyed-symlinks
       - id: fix-byte-order-marker
       - id: forbid-submodules
@@ -39,4 +50,6 @@ repos:
       rev: v3.22.0
       hooks:
       -   id: pyupgrade
+          types: [file]
+          files: '(?i)\.(py|fcmacro)$'
           args: [--py38-plus]

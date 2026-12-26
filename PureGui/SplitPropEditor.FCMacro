@@ -51,7 +51,7 @@ class PropEditor(QtGui.QDockWidget):
         self.oldParent = pt.parent().parent() # find property editor parent (is a QSplitter)
         self.oldIndex = self.oldParent.indexOf(self.ptWid) # store index of property editor in the QSplitter
         self.font = QtGui.QFont(pt.font()) # store current font
-        super(PropEditor, self).__init__() # run inherited class constructor
+        super().__init__() # run inherited class constructor
         self.setParent(mw)
         self.setObjectName("PropEdit")
         self.setWindowTitle("Property Editor")

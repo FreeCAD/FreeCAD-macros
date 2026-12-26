@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-from __future__ import unicode_literals
 """
 ***************************************************************************
 *   Copyright (c) 2014 2015 <mario52>                                     *
@@ -56,8 +54,8 @@ from __future__ import unicode_literals
 
 __Title__="FCCircularText"
 __Author__ = "Mario52"
-__Version__ = "00.11"
-__Date__    = "12/06/2015"
+__Version__ = "00.12"
+__Date__    = "2026-12-26"
 __License__ = "LGPL-2.0-or-later"
 
 __Comment__ = "This macro creates a text around a cylinder"
@@ -119,8 +117,6 @@ class ConfigManager():
 				default= defaultWindows
 			if os =='Darwin' :
 				default= defaultMac
-			if default.__class__ == unicode:
-				default=str(default)
 			if default.__class__ == int:
 				v=FreeCAD.ParamGet('User parameter:'+self.name).GetInt(param)
 				if not v:
@@ -208,7 +204,7 @@ except AttributeError:
     def _translate(context, text, disambig):
         return QtGui.QApplication.translate(context, text, disambig)
 
-class Ui_MainWindow(object):
+class Ui_MainWindow:
 
     def setupUi(self, MainWindow):
         self.window = MainWindow
@@ -687,9 +683,9 @@ class Ui_MainWindow(object):
         self.label_13.setText("Begin angle")
         self.label_14.setText("End angle")
         self.CH_Extrude.setText("Extrude Char.")
-        self.DS_InclinaisonX.setSuffix(unicode(" Â°"))
-        self.DS_InclinaisonY.setSuffix(unicode(" Â°"))
-        self.DS_InclinaisonZ.setSuffix(unicode(" Â°"))
+        self.DS_InclinaisonX.setSuffix(" °")
+        self.DS_InclinaisonY.setSuffix(" °")
+        self.DS_InclinaisonZ.setSuffix(" °")
         self.DS_PlacementX.setSuffix(" X")
         self.DS_PlacementY.setSuffix(" Y")
         self.DS_PlacementZ.setSuffix(" Z")
@@ -1205,7 +1201,7 @@ class Ui_MainWindow(object):
 
         ##### update the setTitle ########################################
 
-        texte = unicode(self.textEdit.toPlainText())
+        texte = self.textEdit.toPlainText()
         self.groupBox_01.setTitle("Text to be displayed  ( "+str(len(texte))+" characters )")
 #        App.Console.PrintMessage(str("on_PU_Reset ")+str()+"\n")
 
@@ -1281,7 +1277,7 @@ class Ui_MainWindow(object):
         if doc == None:
             doc = FreeCAD.newDocument()
 
-        texte = unicode(self.textEdit.toPlainText())
+        texte = self.textEdit.toPlainText()
         self.groupBox_01.setTitle("Text to be displayed  ( "+str(len(texte))+" characters )")
 
         if ((exterieur == 0) and (debout == 0)):
@@ -1295,6 +1291,7 @@ class Ui_MainWindow(object):
                 vecligne=[FreeCAD.Vector(PlacementX,PlacementY,PlacementZ),FreeCAD.Vector(rayon + correctionRayon,0.0,0.0)]      #
 
         ligne = Draft.makeWire(vecligne,closed=False,face=False,support=None)     # creation de la ligne de base
+        ligne.recompute()
         lineName = ligne.Name
 
         ii  = -1
@@ -1308,7 +1305,7 @@ class Ui_MainWindow(object):
             if (exterieur == 0) and (debout == 0):
                 texte = texte[::-1]
 
-        depart = time.clock()     # chrono begin
+        depart = time.perf_counter()     # chrono begin
 
         if exterieur == 2:        # helix
             if nombreCarParTour == 0:
@@ -1336,7 +1333,7 @@ class Ui_MainWindow(object):
             FcString = doc.addObject("App::DocumentObjectGroup","FcString")
 
         ####Boucle principale############################################################################
-        boucler = len(texte) / nombreCarParTour
+        boucler = len(texte) // nombreCarParTour
 
         if (len(texte) % nombreCarParTour) != 0: # calcul number spires Helix
             boucler += 1
@@ -1344,7 +1341,7 @@ class Ui_MainWindow(object):
         for hel in range(boucler):
             ii = -1
             ####Boucle de travail#################################################
-            for angleTr in range(debut,rotation,((rotation-debut)/nombre)):
+            for angleTr in range(debut,rotation,((rotation-debut)//nombre)):
                 ii  += 1
                 ii2 += 1
                 ligne.Placement = App.Placement(App.Vector(PlacementX,PlacementY,PlacementZ), App.Rotation(App.Vector(0,0,1),angleTr), App.Vector(0,0,0))
@@ -1359,7 +1356,8 @@ class Ui_MainWindow(object):
                         a = ligne.Shape.Edges[0].Vertexes[1] # fin
                         coor_X = (a.Point.x)
                         coor_Y = (a.Point.y)
-                    ss=Draft.makeShapeString(String=unicode(texte[ii2]),FontFile=PolicePath,Size=SizeCaractere,Tracking=0)
+                    ss=Draft.makeShapeString(String=texte[ii2],FontFile=PolicePath,Size=SizeCaractere,Tracking=0)
+                    ss.recompute()
 
                     FcString.addObject(ss)  # container character
 
@@ -1396,15 +1394,15 @@ class Ui_MainWindow(object):
                         else:                 # interieur  (inferieur)
                             plm = App.Placement(App.Vector(-coor_X,-coor_Y,-coor_Z), App.Rotation(angleTr+90+correctionAngle+inclinaisonX,180+inclinaisonY,180+inclinaisonZ), App.Vector(0,0,0)) # pitch,roll...1
 
-                    if epaisseur > 0:         # extrusion characrters
+                    if epaisseur > 0 and not ss.Shape.isNull():  # extrusion characters (a space has no shape)
                         CharExtrude = Draft.extrude(ss,Base.Vector(0,0,epaisseur))
+                        CharExtrude.recompute()
                         CharExtrude.Placement=plm
                         comP.append(CharExtrude.Shape)
 #                        nameL.append(CharExtrude.Name)
                         FcString.addObject(CharExtrude)  # container extrude
                     else:                 #
                         ss.Placement=plm
-                        ss.Support=None
                         comP.append(ss.Shape)
 #                        nameL.append(ss.Name)
 
@@ -1444,7 +1442,7 @@ class Ui_MainWindow(object):
 
         ####Info################################################
         App.Console.PrintMessage((PolicePath)+"\n")
-        App.Console.PrintMessage(u"texte        " + unicode(texte)+"\n")
+        App.Console.PrintMessage("texte        " + str(texte)+"\n")
         App.Console.PrintMessage("rayon         " + str(rayon)+"\n")
         App.Console.PrintMessage("rotation      " + str(rotation)+"\n")
         App.Console.PrintMessage("SizeCaractere " + str(SizeCaractere)+"\n")
@@ -1455,7 +1453,7 @@ class Ui_MainWindow(object):
         ff.on_PU_Reset()
 
         #### Chrono end ####################################
-        arrive = time.clock()                                                                    # chrono end
+        arrive = time.perf_counter()                                                                    # chrono end
         App.Console.PrintMessage("Time : "+str("%.2f" % ((arrive - depart)/60))+" min"+"\n\n")   # chrono end
         ####################################################
 

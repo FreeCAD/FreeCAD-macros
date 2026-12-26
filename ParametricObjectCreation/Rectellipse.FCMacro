@@ -4,7 +4,6 @@
 #
 #
 
-from __future__ import division
 
 __Comment__ = 'Creates a parametric approximation of a rectellipse'
 __Web__ = 'http://freecadweb.org/wiki/Macro_Rectellipse'

@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 Macro to generate screws with FreeCAD.
 Version 1.4 from 1st of September 2013
@@ -86,7 +85,6 @@ check chamfer angle on hexogon heads and nuts
 *                                                                         *
 ***************************************************************************
 """
-from __future__ import division
 
 __Name__ = 'Screw Maker'
 __Comment__ = 'Generate a screw'
@@ -1661,7 +1659,7 @@ try:
 except AttributeError:
   _fromUtf8 = lambda s: s
 
-class Ui_ScrewMaker(object):
+class Ui_ScrewMaker:
   def setupUi(self, ScrewMaker):
     FCUi = FreeCADGui.UiLoader()
 
@@ -1961,7 +1959,7 @@ def get_diameter(thread_type):
   return dia
 
 
-class Screw(object):
+class Screw:
   def __init__(self):
     self.objAvailable = True
     self.Tuner = 510
@@ -5398,7 +5396,7 @@ class Screw(object):
     self.Tuner = myTuner
 
 
-class ScrewMacro(object):
+class ScrewMacro:
   d = QtGui.QWidget()
   d.ui = Ui_ScrewMaker()
   d.ui.setupUi(d)

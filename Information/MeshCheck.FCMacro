@@ -101,7 +101,7 @@ def analyse_topology(points, facets):
     }
 
 
-class _DisjointSet(object):
+class _DisjointSet:
     """Union-find. Iterative find, because a scan mesh will blow the recursion
     limit long before it blows anything else."""
 

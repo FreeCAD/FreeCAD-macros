@@ -1,5 +1,3 @@
-# coding: utf-8
-
 __Name__ = "Tree Helper"
 __Comment__ = "Macro to generate a helper tree that allows you to easily move objects in the tree structure"
 __Author__ = "Daniel Pose"
@@ -30,13 +28,13 @@ from collections import OrderedDict
 import time
 
 
-class Objdoc(object):
+class Objdoc:
     def __init__(self,doc):
         self.ViewObject = mViewObject()
         self.Name = doc.Name
         self.Label = doc.Name
 
-class mViewObject(object):
+class mViewObject:
     def __init__(self):
         pass
     def claimChildren(self):
@@ -82,7 +80,7 @@ class TreeDrops(QtGui.QTreeWidget):
     itemDropped = QtCore.Signal()
     customMimeType = "application/x-qabstractitemmodeldatalist"
     def __init__(self, parent=None):
-        super(TreeDrops, self).__init__(parent=None)
+        super().__init__(parent=None)
         self.setAcceptDrops(True)
         self.setDragDropMode(QAbstractItemView.DragDrop)
         self.dragEnabled()
@@ -170,7 +168,7 @@ class TreeDrops(QtGui.QTreeWidget):
 class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
     window_closed = QtCore.Signal()
     def __init__(self,parent=None):
-        super(Treehelper,self).__init__(parent,QtCore.Qt.WindowStaysOnTopHint)
+        super().__init__(parent,QtCore.Qt.WindowStaysOnTopHint)
         self.setupUi(self)
         param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Macro")
         self.path = param.GetString("MacroPath","") + "/"
@@ -179,9 +177,9 @@ class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
         self.gridLayout.replaceWidget(self.treeWidget, self.treeWidget2)
         self.treeWidget.close()
         qtreewidgetitem0 = self.treeWidget2.headerItem()
-        qtreewidgetitem0.setText(0, u"Elementos")
+        qtreewidgetitem0.setText(0, "Elementos")
         qtreewidgetitem1 = self.treeWidget2.headerItem()
-        qtreewidgetitem1.setText(1, u"Name")
+        qtreewidgetitem1.setText(1, "Name")
         self.gridLayout.update()
         self.treeWidget2.setColumnCount(2)
         self.treeWidget2.setLineWidth(6)

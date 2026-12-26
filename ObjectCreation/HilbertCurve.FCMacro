@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Copyright (c) 2020 Simone Bignetti, Gottolengo Italy (simone.b)
 #
 # This file is part of the FreeCAD CAx development system.
@@ -156,7 +154,7 @@ class Hilbert_Dialog(QtGui.QDialog):
     """
 
     def __init__(self):
-        super(Hilbert_Dialog, self).__init__()
+        super().__init__()
         self.setupUi()
 
     def setupUi(self):

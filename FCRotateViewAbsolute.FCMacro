@@ -26,7 +26,7 @@ from pivy import coin
 class Form(QDialog):
 
 	def __init__(self, parent=None):
-		super(Form, self).__init__(parent)
+		super().__init__(parent)
 		self.alpha=00
 		self.beta=180
 		self.setWindowFlags(Qt.WindowStaysOnTopHint)
