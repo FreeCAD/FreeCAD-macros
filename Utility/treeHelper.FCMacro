@@ -1,8 +1,8 @@
 __Name__ = "Tree Helper"
 __Comment__ = "Macro to generate a helper tree that allows you to easily move objects in the tree structure"
 __Author__ = "Daniel Pose"
-__Version__ = "0.0.4"
-__Date__ = "2022-09-04"
+__Version__ = "0.0.5"
+__Date__ = "2026-12-26"
 __License__ = "MIT"
 __Web__ = "https://github.com/iinjdpa/TreeHelper"
 __Wiki__ = ""
@@ -11,7 +11,7 @@ __Help__ = "Select a folder, part or body where helper tree must grow. Drag obje
 __Status__ = "Alpha"
 __Requires__ = "Freecad >= v0.19"
 __Communication__ = "https://github.com/iinjdpa/TreeHelper/issues"
-__Files__ = "/treeHelper/ui_treewindow.py,/treeHelper/treeHelper.svg"
+__Files__ = "treeHelper/ui_treewindow.py,treeHelper/treeHelper.svg"
 
 
 import FreeCAD as App
@@ -20,7 +20,6 @@ from PySide import QtCore, QtGui
 from PySide.QtCore import Qt, QByteArray, QDataStream, QIODevice
 from PySide.QtGui import QDialog, QApplication, QTreeWidgetItem, QDockWidget, QGraphicsDropShadowEffect, QColor,QMainWindow
 from PySide.QtGui import QMessageBox, QAbstractItemView, QDrag
-import PySide2
 import os
 import sys
 from treeHelper import ui_treewindow
@@ -41,7 +40,7 @@ class mViewObject:
         # Nombre del documento
         doc = App.activeDocument()
         if doc == None:
-            doc = FreeCAD.newDocument()
+            doc = App.newDocument()
         docName = doc.Name
         # Buscamos el árbol de FreeCAD. Es la forma de poder importar todos los objetos por orden
         mw = Gui.getMainWindow()
@@ -59,7 +58,8 @@ class mViewObject:
             else:
                 if it.parent().text(0) == docName:
                     root_labels.append(it.text(0))
-        root_objects = App.ActiveDocument.RootObjects
+        # RootObjects leaves out objects that are the target of a link.
+        root_objects = getattr(doc, 'RootObjectsIgnoreLinks', doc.RootObjects)
         root_objects_from_labels = []
         if len(root_labels) == len(root_objects):
             for obj in root_labels:
@@ -170,7 +170,7 @@ class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
     def __init__(self,parent=None):
         super().__init__(parent,QtCore.Qt.WindowStaysOnTopHint)
         self.setupUi(self)
-        param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Macro")
+        param = App.ParamGet("User parameter:BaseApp/Preferences/Macro")
         self.path = param.GetString("MacroPath","") + "/"
         self.path = self.path.replace("\\","/")
         self.treeWidget2 = TreeDrops(self)
@@ -222,7 +222,7 @@ class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
 
     def get_subtree_nodes(self,widget,tree_widget_item):
         """Returns all QTreeWidgetItems in the subtree rooted at the given node."""
-        self.expandedState[tree_widget_item.text(0)] = widget.isItemExpanded(tree_widget_item)
+        self.expandedState[tree_widget_item.text(0)] = tree_widget_item.isExpanded()
         for i in range(tree_widget_item.childCount()):
             self.get_subtree_nodes(widget,tree_widget_item.child(i))
         return
@@ -242,7 +242,7 @@ class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
 
         doc = App.activeDocument()
         if doc == None:
-            doc = FreeCAD.newDocument()
+            doc = App.newDocument()
 
         isBeingUpdated = False
 
@@ -269,8 +269,8 @@ class Treehelper(QDockWidget,ui_treewindow.Ui_DockWidget):
                     pass
                 primaryTreeItem.setExpanded(True)
         else:
-            if Gui.Selection.getCompleteSelection():
-                objSel = Gui.Selection.getCompleteSelection()[0]
+            if Gui.Selection.getSelection():
+                objSel = Gui.Selection.getSelection()[0]
                 self.mainelement = objSel
                 self.setToolTip(objSel.Label)
                 primaryTreeItem  = QTreeWidgetItem(self.treeWidget2)
