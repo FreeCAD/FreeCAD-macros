@@ -5,8 +5,8 @@
 __Name__ = 'Get Global Placement'
 __Comment__ = 'Get the global placement, respecting links, link arrays and link scale'
 __Author__ = 'galou_breizh, Jolbas'
-__Version__ = '1.1.2'
-__Date__ = '2023-02-27'
+__Version__ = '1.1.3'
+__Date__ = '2026-12-26'
 __License__ = 'LGPL-2.0-or-later'
 __Web__ = '' #'http://forum.freecad.org/viewtopic.php?f=?&t=????'
 __Wiki__ = '' #'http://www.freecad.org/wiki/Macro_Title_Of_macro'
@@ -17,7 +17,6 @@ __Requires__ = 'FreeCAD >=0.21'
 __Communication__ = 'https://github.com/FreeCAD/FreeCAD-macros/issues/'
 __Files__ = 'GetGlobalPlacement.svg'
 
-from math import copysign, hypot
 from typing import Set, Tuple
 
 import FreeCAD as app
@@ -76,17 +75,19 @@ def get_global_placement_and_scale(
     if matrix is None:
         return
     scale_type = matrix.hasScale(1e-5)
-    if scale_type == app.ScaleType.NoScaling:
+    determinant = matrix.determinant()
+    if scale_type == app.ScaleType.NoScaling and determinant > 0:
         return app.Placement(matrix), app.Vector(1.0, 1.0, 1.0)
-    if scale_type != app.ScaleType.Uniform:
+    if scale_type not in (app.ScaleType.NoScaling, app.ScaleType.Uniform):
         app.Console.PrintWarning('Non-uniform scaling not supported\n')
         return
-    app.Console.PrintWarning('Uniform scaling may give wrong results, use with care\n')
-    # Find scale.
-    # Works only if uniform?
-    s_gen = (copysign(hypot(*matrix.col(i)), matrix.col(i)[i])
-             for i in range(3))
-    scale_vec = app.Vector(*s_gen)
+    # The determinant of a uniformly scaled rotation is the cube of the scale.
+    # The signs of the individual factors cannot be recovered from the matrix (two
+    # negative factors are the same as a rotation by 180°), so they are all equal.
+    scale = abs(determinant) ** (1 / 3)
+    if determinant < 0:
+        scale = -scale
+    scale_vec = app.Vector(scale, scale, scale)
     # Workaround for scale affecting rotation
     # see https://forum.freecad.org/viewtopic.php?t=75448
     # Remove the scale from the rotation.
