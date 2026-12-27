@@ -27,7 +27,7 @@ import FreeCAD as app
 import FreeCADGui as gui
 import Mesh
 import MeshPart
-from PySide import QtGui
+from PySide import QtCore, QtGui
 
 
 MACRO_PARAMS = app.ParamGet('User parameter:BaseApp/Preferences/Macros/Export2Slicer')
@@ -131,33 +131,75 @@ class Export2SlicerPreferences:
                 (self.linear, 'LinearDeflection', DEFAULT_LINEAR_DEFLECTION),
                 (self.angular, 'AngularDeflection', DEFAULT_ANGULAR_DEFLECTION)]:
             widget.setText(str(MACRO_PARAMS.GetFloat(key, default)))
+        self._loaded_values = self.field_values()
+
+    def field_values(self):
+        """Capture the displayed values to detect edits since loading or applying."""
+        return {
+            'OutputFormat': self.file_format.currentText(),
+            'OutputFolder': self.folder.text(),
+            'SlicerCommand': self.command.text(),
+            'IncludeObjectNames': self.filename.currentIndex() == 0,
+            'OpenSlicer': self.launch.isChecked(),
+            'LinearDeflection': self.linear.text(),
+            'AngularDeflection': self.angular.text(),
+        }
 
     def saveSettings(self) -> None:
-        """Validate the form before writing any export preferences."""
-        export_format = self.file_format.currentText().strip().lstrip('.')
-        export_folder = os.path.expanduser(self.folder.text().strip())
-        slicer_command = self.command.text().strip()
-        try:
-            linear = float(self.linear.text())
-            angular = float(self.angular.text())
-            if not all(math.isfinite(value) and value > 0 for value in (linear, angular)):
-                raise ValueError('Mesh deflections must be positive, finite numbers.')
-            if not re.fullmatch(r'[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*', export_format):
-                raise ValueError('Enter a mesh format extension, for example 3mf, stl or amf.')
-            if export_folder and not os.path.isdir(export_folder):
-                raise ValueError('Choose an existing output folder or leave it empty.')
-            if self.launch.isChecked() and not shlex.split(slicer_command.format(file='model.3mf')):
-                raise ValueError('Enter a slicer command or disable opening the slicer.')
-        except (ValueError, KeyError, IndexError) as error:
-            QtGui.QMessageBox.warning(self.form, 'Export2Slicer settings were not saved', str(error))
+        """Save valid edits independently; leave unchanged preferences alone."""
+        values = self.field_values()
+        changed = {key for key in values if values[key] != self._loaded_values[key]}
+        if not changed:
             return
-        MACRO_PARAMS.SetString('OutputFormat', export_format)
-        MACRO_PARAMS.SetString('OutputFolder', export_folder)
-        MACRO_PARAMS.SetString('SlicerCommand', slicer_command)
-        MACRO_PARAMS.SetBool('IncludeObjectNames', self.filename.currentIndex() == 0)
-        MACRO_PARAMS.SetBool('OpenSlicer', self.launch.isChecked())
-        MACRO_PARAMS.SetFloat('LinearDeflection', linear)
-        MACRO_PARAMS.SetFloat('AngularDeflection', angular)
+        errors = []
+        if values['OpenSlicer'] and changed.intersection({'SlicerCommand', 'OpenSlicer'}):
+            try:
+                if not shlex.split(values['SlicerCommand'].strip().format(file='model.3mf')):
+                    raise ValueError('Empty command')
+            except (ValueError, KeyError, IndexError, AttributeError, TypeError):
+                errors.append('Slicer command: enter a valid command using "{file}" for the filename, '
+                              'or disable opening the slicer.')
+                changed.difference_update({'SlicerCommand', 'OpenSlicer'})
+        for key in changed:
+            value = values[key]
+            if key in ('LinearDeflection', 'AngularDeflection'):
+                try:
+                    # Keep Python's full-precision/scientific notation and also
+                    # accept the user's decimal separator, without digit grouping.
+                    try:
+                        value = float(value)
+                    except ValueError:
+                        locale = QtCore.QLocale(self.form.locale())
+                        locale.setNumberOptions(locale.numberOptions() | QtCore.QLocale.RejectGroupSeparator)
+                        value, valid = locale.toDouble(value)
+                        if not valid:
+                            raise ValueError('Invalid number')
+                    if not math.isfinite(value) or value <= 0:
+                        raise ValueError('Invalid deflection')
+                except ValueError:
+                    label = 'Linear' if key == 'LinearDeflection' else 'Angular'
+                    errors.append(label + ' deflection: enter a positive, finite number.')
+                    continue
+                MACRO_PARAMS.SetFloat(key, value)
+            elif key in ('IncludeObjectNames', 'OpenSlicer'):
+                MACRO_PARAMS.SetBool(key, value)
+            else:
+                value = value.strip()
+                if key == 'OutputFormat':
+                    value = value.lstrip('.')
+                    if not re.fullmatch(r'[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*', value):
+                        errors.append('Export format: enter a mesh extension, for example 3mf, stl or amf.')
+                        continue
+                elif key == 'OutputFolder':
+                    value = os.path.expanduser(value)
+                MACRO_PARAMS.SetString(key, value)
+        # Reflect saved values, restoring only rejected edits to their prior values.
+        # A later Apply on another page must not repeat these warnings.
+        self.loadSettings()
+        if errors:
+            QtGui.QMessageBox.warning(
+                self.form, 'Export2Slicer: some settings were not saved',
+                '\n'.join(errors) + '\nAny valid changes were saved. Rejected fields kept their previous values.')
 
 
 def escape(text):
