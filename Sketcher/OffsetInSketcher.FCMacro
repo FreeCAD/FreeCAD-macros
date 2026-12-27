@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # OffsetInSketcher.FCMacro
 __Name__    = "Sketcher Offset"
 __Comment__ = "Creates an offset of selected edges in the Sketcher. Supports lines, arcs, BSplines and external geometry. Choose between sharp or rounded corners."
@@ -112,7 +111,7 @@ import re
 class SketcherOffsetDialog(QtGui.QDialog):
 
     def __init__(self):
-        super(SketcherOffsetDialog, self).__init__()
+        super().__init__()
         self.setWindowTitle("Offset in Sketcher")
         self.setMinimumWidth(300)
 
