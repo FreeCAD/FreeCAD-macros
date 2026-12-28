@@ -3,6 +3,7 @@
 __Title__ = '3D Print / Slice'
 __Author__ = 'Damian Łoziński'
 __Version__ = '0.4.2'
+__License__ = 'LGPL-2.0-or-later'
 __Date__ = '2025-08-28'
 __Comment__ = 'Export selected objects to amf/stl files and open them in slicing program'
 __Web__ = 'https://github.com/dlozinski/FreeCAD-macros/blob/doc/ImportExport/ExportToSlicer.md'
