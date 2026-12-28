@@ -1,3 +1,8 @@
+__Name__ = 'Solid Sweep'
+__Author__ = 'Normandc'
+__License__ = 'CC-BY-3.0'
+__Wiki__ = 'https://wiki.freecad.org/Macro_Solid_Sweep'
+
 import Part, FreeCAD, math, PartGui, FreeCADGui
 from FreeCAD import Base
 

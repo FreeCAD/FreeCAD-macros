@@ -11,6 +11,7 @@ __Wiki__ = 'http://freecadweb.org/wiki/Macro_Rectellipse'
 __Icon__ = ""
 __Help__ = 'Run, zoom fit, and change parameters'
 __Author__ = 'fcaponi78, shoogen and other contributors'
+__License__ = 'CC-BY-3.0'
 __Version__ = 0.1
 __Status__ = 'alpha'
 __Requires__ = ''
