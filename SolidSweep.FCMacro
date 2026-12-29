@@ -1,3 +1,8 @@
+__Name__ = 'Solid Sweep'
+__Author__ = 'Normandc'
+__License__ = 'CC-BY-3.0'
+__Wiki__ = 'https://wiki.freecad.org/Macro_Solid_Sweep'
+
 import Part, FreeCAD, math, PartGui, FreeCADGui
 from FreeCAD import Base
 
@@ -7,7 +12,7 @@ try:
      shape1=s[0].Shape
      shape2=s[1].Shape
 except:
-     print "Wrong selection"
+     print("Wrong selection")
 
 traj = Part.Wire([shape1])
 section = Part.Wire([shape2])

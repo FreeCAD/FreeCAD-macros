@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # créer un cercle à partir de 3 points séléctionnés
 # avec comme options le cercle peut être construit sur un plans au choix
 # à la coordonnée d'une des trois formes sélectionnées au choix
@@ -34,7 +33,7 @@ from FreeCAD import Base
 def errorDialog(msg):
     # Create a simple dialog QMessageBox
     # The first argument indicates the icon used: one of QtGui.QMessageBox.{NoIcon, Information, Warning, Critical, Question}
-    diag = QtGui.QMessageBox(QtGui.QMessageBox.Critical,u"Error Message",msg)
+    diag = QtGui.QMessageBox(QtGui.QMessageBox.Critical,"Error Message",msg)
     diag.setWindowModality(QtCore.Qt.ApplicationModal)
     diag.exec_()
 
@@ -44,7 +43,7 @@ def affiche(pl, x,y,z,rayon,r,v,b,afficherPoint):
     gui.activeDocument().activeObject().LineColor = (r,v,b)
     if afficherPoint:
         Draft.makePoint(x,y,z)
-    diag = QtGui.QMessageBox(QtGui.QMessageBox.Information,u"Coordinates",u"Coordinates X : "+str(x)+"\r\n"+u"Coordinates Y : "+str(y)+"\n"+u"Coordinates Z : "+str(z)+"\nRayon\t     : "+str(rayon))
+    diag = QtGui.QMessageBox(QtGui.QMessageBox.Information,"Coordinates","Coordinates X : "+str(x)+"\r\n"+"Coordinates Y : "+str(y)+"\n"+"Coordinates Z : "+str(z)+"\nRayon\t     : "+str(rayon))
     diag.setWindowModality(QtCore.Qt.ApplicationModal)
     diag.exec_()
 
@@ -116,7 +115,7 @@ if len(sel)==3:
         centreY =-(x_point_2-x_point_1)/(y_point_2-y_point_1)*centreX+(x_point_2**2-x_point_1**2+y_point_2**2-y_point_1**2)/(2*(y_point_2-y_point_1))
         rayon =sqrt((x_point_1-centreX)**2+(y_point_1-centreY)**2)
     except:
-        errorDialog(u"Impossible calculation too aligned elements")
+        errorDialog("Impossible calculation too aligned elements")
     else:
        # Definition of the coordinate Z
         centreZ=0
@@ -157,5 +156,5 @@ if len(sel)==3:
 
 else:
     # We need three points in the selection.
-    errorDialog(u"Select 3 points and repeat")
+    errorDialog("Select 3 points and repeat")
 

@@ -1,0 +1,251 @@
+# OffsetInSketcher.FCMacro
+__Name__    = "Sketcher Offset"
+__Comment__ = "Creates an offset of selected edges in the Sketcher. Supports lines, arcs, BSplines and external geometry. Choose between sharp or rounded corners."
+__Author__  = "gbulleryahen"
+__Version__ = "2.0"
+__Date__    = "2026-12-27"
+__License__ = "LGPL-2.0-or-later"
+__Web__     = ""
+__Wiki__    = ""
+__Icon__    = ""
+__Help__    = "In Sketcher edit mode, select connected edges (normal or external), run the macro, set offset value and corner style, click OK."
+__Status__  = "Stable"
+__Requires__ = "FreeCAD >= 0.19"
+__Communication__ = ""
+__Files__   = "OffsetInSketcher.FCMacro"
+__Xpm__ = """
+/* XPM */
+static char * offset_xpm[] = {
+"32 32 5 1",
+"b c #000000",
+"w c #FFFFFF",
+"o c #FF8800",
+"c c #4488FF",
+". c None",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+".................ooooooo........",
+".......ooo.....owooooooo........",
+".......ooo...oowwwoooooo........",
+".......ooo..ooowoowo............",
+".......ooo.ooooowo..............",
+".......ooooooooow.cccccc........",
+".......oooooooo.cccccccc........",
+".......ooooooo.ccccccccc........",
+".......oooooocccccccc...........",
+".......oooooccccccccccc.........",
+".......oooooccccccccccc.........",
+".......oooo.ccccc...............",
+".......oooo.cccc................",
+".......ooo..cccc................",
+".......oooooooooooooooo.........",
+".......oooooooooooooooo.........",
+".......oooooooooooooooo.........",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+"................................",
+};
+"""
+
+# =============================================================================
+# ENGLISH
+# -------
+# Creates an offset of selected edges directly inside the FreeCAD Sketcher.
+# Supports lines, arcs, BSpline curves, and external geometry (ExternalEdge).
+#
+# Usage:
+#   1. Open a Sketch and enter edit mode.
+#   2. Select one or more connected edges (normal or external geometry).
+#   3. Run the macro.
+#   4. Enter the offset distance (positive = outward, negative = inward).
+#   5. Choose the corner style:
+#        - Sharp corner (Miter) : edges extended to their intersection.
+#        - Rounded (Arc)        : a tangent arc added at each corner.
+#   6. Click OK. The offset geometry is added to the sketch as new edges.
+#
+# Notes:
+#   - Works with geometry projected from external bodies (ExternalEdge).
+#   - BSpline offset computed via the Part API (makeOffset2D).
+#   - Requires FreeCAD 0.19 or later.
+#
+# -----------------------------------------------------------------------------
+# FRANCAIS
+# --------
+# Cree un decalage (offset) des aretes selectionnees dans le Sketcher FreeCAD.
+# Supporte les lignes, arcs, courbes BSpline et la geometrie externe.
+#
+# Utilisation :
+#   1. Ouvrir un Sketch et entrer en mode edition.
+#   2. Selectionner une ou plusieurs aretes connectees (normales ou externes).
+#   3. Lancer la macro.
+#   4. Saisir la valeur du decalage (positif = exterieur, negatif = interieur).
+#   5. Choisir le style des angles :
+#        - Angle vif (Miter) : aretes prolongees jusqu'a leur intersection.
+#        - Arrondi (Arc)     : arc tangent ajoute a chaque angle.
+#   6. Cliquer sur OK. La geometrie decalee est ajoutee au sketch.
+#
+# Notes :
+#   - Fonctionne avec la geometrie externe (ExternalEdge).
+#   - Offset des BSplines via l'API Part (makeOffset2D).
+#   - Necessite FreeCAD 0.19 ou superieur.
+#
+# Changelog:
+#   2.0 (2026-12-27) - Rewritten around Part makeOffset2D: BSpline support,
+#                      external geometry support, sharp/rounded corner choice
+# =============================================================================
+
+from PySide import QtGui
+import re
+
+
+class SketcherOffsetDialog(QtGui.QDialog):
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Offset in Sketcher")
+        self.setMinimumWidth(300)
+
+        layout = QtGui.QVBoxLayout()
+
+        rowOffset = QtGui.QHBoxLayout()
+        rowOffset.addWidget(QtGui.QLabel("Valeur d'offset :"))
+        self.editBox = QtGui.QLineEdit("10")
+        self.editBox.setFixedWidth(80)
+        rowOffset.addWidget(self.editBox)
+        rowOffset.addStretch()
+        layout.addLayout(rowOffset)
+
+        rowJoin = QtGui.QHBoxLayout()
+        rowJoin.addWidget(QtGui.QLabel("Angles :"))
+        self.joinCombo = QtGui.QComboBox()
+        # Values are the 'join' argument of Part.Wire.makeOffset2D
+        self.joinCombo.addItem("Angle vif (Miter)", 1)
+        self.joinCombo.addItem("Arrondi (Arc)", 0)
+        rowJoin.addWidget(self.joinCombo)
+        rowJoin.addStretch()
+        layout.addLayout(rowJoin)
+
+        buttons = QtGui.QDialogButtonBox(
+            QtGui.QDialogButtonBox.Ok | QtGui.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self.calculate)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+        self.setLayout(layout)
+        self.show()
+
+    def warn(self, text):
+        QtGui.QMessageBox.warning(None, "Offset", text)
+
+    def externalEdges(self):
+        """Return {n: Part.Edge} so that n matches the name 'ExternalEdge<n>'."""
+        edges = {}
+        number = 1
+        for obj, subNames in ActiveSketch.ExternalGeometry:
+            for subName in subNames:
+                try:
+                    edges[number] = obj.Shape.getElement(subName)
+                except Exception as ex:
+                    App.Console.PrintWarning(
+                        "Offset: ExternalEdge%d unavailable (%s)\n" % (number, ex))
+                number += 1
+        return edges
+
+    def selectedEdges(self):
+        """Selected edges as Part edges expressed in the sketch's own plane."""
+        selection = Gui.Selection.getSelectionEx()
+        if not selection:
+            self.warn("Rien de sélectionné.")
+            return []
+
+        toLocal = ActiveSketch.getGlobalPlacement().inverse().toMatrix()
+        external = self.externalEdges()
+        edges = []
+        for name in selection[0].SubElementNames:
+            found = re.search(r"(\d+)$", name)
+            if found is None:
+                continue
+            number = int(found.group(1))
+            if name.startswith("ExternalEdge"):
+                edge = external.get(number)
+                if edge is not None:
+                    # transformed() keeps the edge type, unlike transformGeometry()
+                    # which can return a generic shape in FreeCAD 1.x
+                    edges.extend(edge.transformed(toLocal).Edges)
+            elif name.startswith("Edge"):
+                edges.append(ActiveSketch.Geometry[number - 1].toShape())
+
+        if not edges:
+            self.warn("Aucune arête exploitable dans la sélection.")
+        return edges
+
+    def toSketchGeometry(self, edge):
+        """Convert an offset Part.Edge into a geometry the Sketcher accepts."""
+        curve = edge.Curve
+        first, last = edge.FirstParameter, edge.LastParameter
+        kind = curve.__class__.__name__
+        if kind == "Line":
+            start = edge.valueAt(first)
+            end = edge.valueAt(last)
+            return Part.LineSegment(App.Vector(start.x, start.y, 0),
+                                    App.Vector(end.x, end.y, 0))
+        if kind == "Circle":
+            return Part.ArcOfCircle(curve, first, last)
+        if kind == "BSplineCurve":
+            try:
+                return curve.trim(first, last)
+            except Exception:
+                return curve
+        return curve.toBSpline(first, last)
+
+    def calculate(self):
+        try:
+            offset = float(self.editBox.text().replace(",", "."))
+        except ValueError:
+            self.warn("Valeur d'offset invalide.")
+            return
+        join = self.joinCombo.itemData(self.joinCombo.currentIndex())
+
+        edges = self.selectedEdges()
+        if not edges:
+            return
+
+        try:
+            groups = Part.sortEdges(edges)
+            if len(groups) > 1:
+                self.warn("Les arêtes ne sont pas toutes connectées.")
+                return
+            wire = Part.Wire(groups[0])
+            result = wire.makeOffset2D(offset, join=join, fill=False,
+                                       openResult=not wire.isClosed())
+        except Exception as ex:
+            self.warn("Offset impossible : " + str(ex))
+            return
+
+        geometry = []
+        for edge in result.Edges:
+            try:
+                geometry.append(self.toSketchGeometry(edge))
+            except Exception as ex:
+                App.Console.PrintWarning("Offset: edge skipped (%s)\n" % ex)
+
+        if not geometry:
+            self.warn("Aucune géométrie offset générée.")
+            return
+
+        ActiveSketch.addGeometry(geometry, False)
+        App.ActiveDocument.recompute()
+        self.accept()
+
+
+execute = SketcherOffsetDialog()

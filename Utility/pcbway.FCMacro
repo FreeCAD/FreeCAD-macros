@@ -72,7 +72,7 @@ def msg(message):
         reply = QtGui.QMessageBox.critical(None,"PCBWay export",message)
 
 
-class MultiPartData(object):
+class MultiPartData:
 
     """Gathers data and files to be sent via HTTP POST"""
 
@@ -102,7 +102,7 @@ class MultiPartData(object):
         parts = []
         part_boundary = '--' + self.boundary
         parts.extend([part_boundary,'Content-Disposition: form-data; name="%s"' % name,'',value] for name, value in self.form_fields)
-        parts.extend([part_boundary,'Content-Disposition: file; name="%s"; filename="%s"' % (field_name, filename),
+        parts.extend([part_boundary,f'Content-Disposition: file; name="{field_name}"; filename="{filename}"',
                                     'Content-Type: %s' % content_type,'',body] for field_name, filename, content_type, body in self.files)
         flattened = list(itertools.chain(*parts))
         flattened.append('--' + self.boundary + '--')
@@ -193,7 +193,7 @@ def main():
     data.add_field('Length', bb.XLength)
     data.add_field('Width',  bb.YLength)
     data.add_field('Height', bb.ZLength)
-    data.add_file('upload[file]', os.path.basename(tf.name), open(tf.name,'r'), mime)
+    data.add_file('upload[file]', os.path.basename(tf.name), open(tf.name), mime)
     request = urllib.request.Request(pcb_url)
     request.add_header('User-agent', 'FreeCAD (https://freecad.org)')
     body = data.get_bytes()

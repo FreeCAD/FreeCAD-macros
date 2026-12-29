@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# coding: utf-8
 #
 # Compute and show the center of mass for multiple solids
 #
@@ -1321,7 +1320,7 @@ class CenterofmassWidget(QtGui.QWidget):
             if FREECAD_VERSION > 0.22 and GUI_THEME in ['FreeCAD Light', 'FreeCAD Dark']:
                 # BUG if theme non Classic
                 selfsol.spinDens.setStyleSheet(
-                    'QDoubleSpinBox {background-color: %s; color: %s}' % (color.name(), textColor))
+                    f'QDoubleSpinBox {{background-color: {color.name()}; color: {textColor}}}')
 
     def on_pushButton_toPreferences(self):
         gui.runCommand('Std_DlgParameter', 0)
@@ -1431,7 +1430,7 @@ class CenterofmassWidget(QtGui.QWidget):
             import locale
             encoding = locale.getpreferredencoding()
             delimiter = ';'
-        with open(fileName, 'r', encoding=encoding) as csvfile:
+        with open(fileName, encoding=encoding) as csvfile:
             app.Console.PrintMessage(f'Reading from {fileName}\n')
             reader = csv.DictReader(csvfile, delimiter=delimiter, skipinitialspace=True)
             col = {}

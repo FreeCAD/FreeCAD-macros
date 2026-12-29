@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # (c) 18Turbo, 2022
 
 __Name__ = 'PiecesTemplates'
@@ -181,7 +180,7 @@ class PiecesTemplates:
         self.form.anadirGrupo.clicked.connect(self.on_anadirGrupo_clicked)
 
     def openF(self):
-        with open(gr_path, "r") as groupsFile:
+        with open(gr_path) as groupsFile:
             for linea in groupsFile.readlines():
                 linea = re.sub("\n","",linea)
                 if (linea != ""):

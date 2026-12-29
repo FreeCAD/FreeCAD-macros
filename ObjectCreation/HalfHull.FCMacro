@@ -5,6 +5,11 @@
 #
 ################################
 
+__Name__ = 'Half Hull'
+__Author__ = 'piffpoof'
+__License__ = 'CC-BY-3.0'
+__Wiki__ = 'https://wiki.freecad.org/Macro_Half-Hull_Model'
+
 import FreeCAD
 from FreeCAD import Base, Draft
 import Part, PartGui, sys, math, collections
@@ -44,7 +49,7 @@ class ConfigParams:
 class GetConfigParams(QtGui.QDialog):
 	""""""
 	def __init__(self):
-		super(GetConfigParams, self).__init__()
+		super().__init__()
 		self.initUI()
 	def initUI(self):
 		self.configParams			= ConfigParams()
@@ -164,18 +169,18 @@ class GetConfigParams(QtGui.QDialog):
 		self.popupItemsS = OrderedDict([("1",""),("2",""),("3",""),("4",""),("5",""),("6",""),("7",""),("8",""),("9",""),("10","")])
 		# set up pop-up menu of bulkheads to skip bulkheads at bow
 		self.skipAtBowPop = QtGui.QComboBox(self)
-		self.skipAtBowPop.addItems(self.popupItemsB.keys())
-		self.skipAtBowPop.setCurrentIndex(self.popupItemsB.keys().index(skipAtBowDefault))
+		self.skipAtBowPop.addItems(list(self.popupItemsB))
+		self.skipAtBowPop.setCurrentIndex(list(self.popupItemsB).index(skipAtBowDefault))
 		self.skipAtBow = skipAtBowDefault
 		self.skipAtBowPop.move(490, 200)
-		self.skipAtBowPop.activated[str].connect(self.onSkipBowActivated)
+		self.skipAtBowPop.textActivated.connect(self.onSkipBowActivated)
 		# set up pop-up menu of bulkheads to skip bulkheads at stern
 		self.skipAtSternPop = QtGui.QComboBox(self)
-		self.skipAtSternPop.addItems(self.popupItemsS.keys())
-		self.skipAtSternPop.setCurrentIndex(self.popupItemsS.keys().index(skipAtSternDefault))
+		self.skipAtSternPop.addItems(list(self.popupItemsS))
+		self.skipAtSternPop.setCurrentIndex(list(self.popupItemsS).index(skipAtSternDefault))
 		self.skipAtStern = skipAtSternDefault
 		self.skipAtSternPop.move(490, 230)
-		self.skipAtSternPop.activated[str].connect(self.onSkipSternActivated)
+		self.skipAtSternPop.textActivated.connect(self.onSkipSternActivated)
 		# cancel button
 		cancelButton = QtGui.QPushButton('Cancel', self)
 		cancelButton.clicked.connect(self.onCancel)
@@ -394,9 +399,9 @@ class HullCrossSection:
 		# - make a direct copy for the starboard half-hull
 		# - negate the X coordinates for the Port side
 		# - append a negated reversed copy to each starboard piece for the complete hull
-		self.geometryS =	list()
-		self.geometryP =	list()
-		self.geometryC =	list()
+		self.geometryS =	[]
+		self.geometryP =	[]
+		self.geometryC =	[]
 		#grab the endPoint which will be used for covering the half-hull model
 		epX = max(self.sketch.Geometry[-1].StartPoint.x, self.sketch.Geometry[-1].EndPoint.x)
 		epY = self.yPos
@@ -440,7 +445,7 @@ class HullCrossSection:
 						elif segEndX>0:
 							segEndX = segEndX - absMinX
 			# now create starboard, port, complete geometries
-			self.geometryS.append(Part.Line(
+			self.geometryS.append(Part.LineSegment(
 				Base.Vector(segStartX, segStartY, segStartZ),
 				Base.Vector(segEndX, segEndY, segEndZ)))
 			if self.stemlineFlag:
@@ -449,7 +454,7 @@ class HullCrossSection:
 				multiplicand = 1
 			else:
 				multiplicand = -1
-			self.geometryP.append(Part.Line(
+			self.geometryP.append(Part.LineSegment(
 				Base.Vector(segStartX*multiplicand, segStartY, segStartZ),
 				Base.Vector(segEndX*multiplicand, segEndY, segEndZ)))
 			# starboard geometry is first half of complete hull geometry
@@ -459,7 +464,7 @@ class HullCrossSection:
 		# 1) reverse segment order of starboard side
 		# 2 copy port side geometry
 		segCnt = len(self.sketch.Geometry)
-		completeGeometry = list()
+		completeGeometry = []
 		for i in range(segCnt):
 			completeGeometry.append(self.reverseLineDirection(self.geometryS[segCnt-1-i]))
 		for i in range(segCnt):
@@ -467,7 +472,7 @@ class HullCrossSection:
 		self.geometryC = completeGeometry
 
 	def reverseLineDirection(self,aLine):
-		return Part.Line(aLine.EndPoint, aLine.StartPoint)
+		return Part.LineSegment(aLine.EndPoint, aLine.StartPoint)
 
 # Function definitions
 
@@ -564,7 +569,7 @@ def createBulkheads(aDictionary):
 	userAction = None
 
 	docKey = findOpenDocumentName(outputWorkspaceB)
-	print docKey
+	print(docKey)
 	if docKey!=None:
 		reply = QtGui.QMessageBox.question(None, "",
 			"The previous 'Bulkheads' output file is still open, close it",
@@ -600,7 +605,7 @@ def createBulkheads(aDictionary):
 			# insert geometry segments from both half-hulls plus bulkhead into new Sketch
 			for seg in cs.geometryC:
 				newSketch.addGeometry(
-					Part.Line(FreeCAD.Vector(seg.StartPoint.x,
+					Part.LineSegment(FreeCAD.Vector(seg.StartPoint.x,
 						seg.StartPoint.y,	0),
 					FreeCAD.Vector(seg.EndPoint.x,
 						seg.EndPoint.y,0)))
@@ -609,39 +614,39 @@ def createBulkheads(aDictionary):
 			if coachhouseFlag:
 				# user wants a coachhouse bulkhead
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(xMin, cs.yMax, 0),
+					Part.LineSegment(	FreeCAD.Vector(xMin, cs.yMax, 0),
 								FreeCAD.Vector(xMin+deckWidth, cs.yMax+deckThrow, 0)))
 				FreeCAD.ActiveDocument.recompute()
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(xMin+deckWidth, cs.yMax+deckThrow, 0),
+					Part.LineSegment(	FreeCAD.Vector(xMin+deckWidth, cs.yMax+deckThrow, 0),
 								FreeCAD.Vector(xMin+deckWidth+coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0)))
 				FreeCAD.ActiveDocument.recompute()
 				#
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(xMin+deckWidth+coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0),
+					Part.LineSegment(	FreeCAD.Vector(xMin+deckWidth+coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0),
 								FreeCAD.Vector(cs.xMax-deckWidth-coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0)))
 				FreeCAD.ActiveDocument.recompute()
 				# focus at about -800
 				#newSketch.addGeometry(
 				#	Part.ArcOfCircle(Part.Circle(App.Vector(0.0,-190,0),App.Vector(0,0,1),240.0),1.078868,2.064096))
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(cs.xMax-deckWidth-coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0),
+					Part.LineSegment(	FreeCAD.Vector(cs.xMax-deckWidth-coachhouseIncline, cs.yMax+deckThrow+coachhouseRise, 0),
 								FreeCAD.Vector(cs.xMax-deckWidth, cs.yMax+deckThrow, 0)))
 				FreeCAD.ActiveDocument.recompute()
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(cs.xMax-deckWidth, cs.yMax+deckThrow, 0),
+					Part.LineSegment(	FreeCAD.Vector(cs.xMax-deckWidth, cs.yMax+deckThrow, 0),
 								FreeCAD.Vector(cs.xMax, cs.yMax, 0)))
 			else:
 				# generate bulkheads for flush deck
 				newSketch.addGeometry(
-					Part.Line(	FreeCAD.Vector(xMin, cs.yMax, 0),
+					Part.LineSegment(	FreeCAD.Vector(xMin, cs.yMax, 0),
 								FreeCAD.Vector(cs.xMax, cs.yMax, 0)))
 				FreeCAD.ActiveDocument.recompute()
 
 			newPad = App.activeDocument().addObject("PartDesign::Pad","Bulkhead")
-			newPad.Sketch = newSketch
+			newPad.Profile = newSketch
 			newPad.Length = 1.0
-			newPad.Sketch.ViewObject.hide()
+			newSketch.ViewObject.hide()
 			FreeCAD.ActiveDocument.recompute()
 
 		FreeCADGui.SendMsgToActiveView("ViewFit")
@@ -675,10 +680,10 @@ def createPlaque(aSideFlag, aKeelFlag):
 	ps.Placement = FreeCAD.Placement(FreeCAD.Vector(0.0,0.0,0.0),
 									FreeCAD.Rotation(0.5,0.5,0.5,0.5))
 	if aSideFlag==starboardSideFlag: ps.Placement.Base.x = -10
-	ps.addGeometry(Part.Line(FreeCAD.Vector(minusX,plusY,0),FreeCAD.Vector(plusX,plusY,0)))
-	ps.addGeometry(Part.Line(FreeCAD.Vector(plusX,plusY,0),FreeCAD.Vector(plusX,minusY,0)))
-	ps.addGeometry(Part.Line(FreeCAD.Vector(plusX,minusY,0),FreeCAD.Vector(minusX,minusY,0)))
-	ps.addGeometry(Part.Line(FreeCAD.Vector(minusX,minusY,0),FreeCAD.Vector(minusX,plusY,0)))
+	ps.addGeometry(Part.LineSegment(FreeCAD.Vector(minusX,plusY,0),FreeCAD.Vector(plusX,plusY,0)))
+	ps.addGeometry(Part.LineSegment(FreeCAD.Vector(plusX,plusY,0),FreeCAD.Vector(plusX,minusY,0)))
+	ps.addGeometry(Part.LineSegment(FreeCAD.Vector(plusX,minusY,0),FreeCAD.Vector(minusX,minusY,0)))
+	ps.addGeometry(Part.LineSegment(FreeCAD.Vector(minusX,minusY,0),FreeCAD.Vector(minusX,plusY,0)))
 	#
 	ps.addConstraint(Sketcher.Constraint('Coincident',0,2,1,1))
 	ps.addConstraint(Sketcher.Constraint('Coincident',1,2,2,1))
@@ -691,9 +696,9 @@ def createPlaque(aSideFlag, aKeelFlag):
 	FreeCAD.ActiveDocument.recompute()
 	#
 	pad = FreeCAD.activeDocument().addObject("PartDesign::Pad","PlainPlaquePad")
-	pad.Sketch = ps
+	pad.Profile = ps
 	pad.Length = 10.0
-	pad.Sketch.ViewObject.hide()
+	ps.ViewObject.hide()
 	pad.ViewObject.ShapeColor = woodColour
 	FreeCAD.ActiveDocument.recompute()
 	#
@@ -792,19 +797,19 @@ def createPlaqueCover():
 			crossSections[-2].yPos,
 			max(crossSections[-2].geometryS[-1].StartPoint.y, crossSections[-2].geometryS[-1].EndPoint.y))
 		plaquePoints = [bowPoint, sternPoint]
-		lineAlongPlaqueToSplit = Part.Line(bowPoint,sternPoint)
+		lineAlongPlaqueToSplit = Part.LineSegment(bowPoint,sternPoint)
 		lapSection = lineAlongPlaqueToSplit.length()/segmentCount
 
 		# build a list of the points that start/end the segments
 		pointList = []
 		pointList.append(lineAlongPlaqueToSplit.StartPoint)
-		print lineAlongPlaqueToSplit.StartPoint
+		print(lineAlongPlaqueToSplit.StartPoint)
 		for i in range(1, segmentCount):
 			pointList.append(lineAlongPlaqueToSplit.value((i)*lapSection))
-			print lineAlongPlaqueToSplit.value((i)*lapSection)
+			print(lineAlongPlaqueToSplit.value((i)*lapSection))
 		pointList.append(lineAlongPlaqueToSplit.EndPoint)
-		print lineAlongPlaqueToSplit.EndPoint
-		print
+		print(lineAlongPlaqueToSplit.EndPoint)
+		print()
 		# iterate the list of points from the first segment to the last
 		# do stemline first as it is in the YZ plane (cross-sections are in the XZ plane)
 		a=FreeCAD.ActiveDocument.addObject('Part::Line', 'cs1k')
@@ -887,7 +892,7 @@ def displayCompleteHull():
 			# insert geometry segments from both half-hulls into new Sketch
 			for seg in cs.geometryC:
 				newSketch.addGeometry(
-					Part.Line(FreeCAD.Vector(seg.StartPoint.x,
+					Part.LineSegment(FreeCAD.Vector(seg.StartPoint.x,
 						seg.StartPoint.y,	0),
 					FreeCAD.Vector(seg.EndPoint.x,
 						seg.EndPoint.y,0)))
@@ -951,7 +956,7 @@ def displayHalfHull(aSideFlag):
 				geom = cs.geometryP
 			for seg in geom:
 				newSketch.addGeometry(
-					Part.Line(FreeCAD.Vector(seg.StartPoint.x,
+					Part.LineSegment(FreeCAD.Vector(seg.StartPoint.x,
 						seg.StartPoint.y,	0),
 					FreeCAD.Vector(seg.EndPoint.x,
 						seg.EndPoint.y,0)))
@@ -970,7 +975,7 @@ def eqRotation(rotationA, rotationB, eps=0.0001):
 	for i in range(0, 4):
 		#print str(rotationA.Q[i]) + "#" + str(rotationB.Q[i])
 		if rotationA.Q[i] == 0:
-			if rotationB.Q[i] <> 0:
+			if rotationB.Q[i] != 0:
 				eqFlag = False
 		elif abs(abs(rotationA.Q[i])-abs(rotationB.Q[i]))/abs(rotationA.Q[i]) > eps:
 			eqFlag = False
@@ -978,7 +983,7 @@ def eqRotation(rotationA, rotationB, eps=0.0001):
 
 def resetSketchesVisibility():
 	# set Visibility on all Sketches to False
-	openWindows = list()
+	openWindows = []
 	if starboardHHFlag:
 		openWindows.append(outputWorkspaceS)
 	if portHHFlag:
@@ -1067,7 +1072,7 @@ defaultDir = FreeCAD.ConfigGet("UserHomePath")
 
 # code ***********************************************************************************
 allCrossSections	= {}
-crossSections		= list()
+crossSections		= []
 docSrc				= None
 global keepSourceOpenFlag
 keepSourceOpenFlag	= False
@@ -1148,8 +1153,8 @@ if configParams.result != userCancelled:
 		# discard sketches with wrong number of points
 		# i.e. cross-sections that have a different number
 		# of points than the stemline
-		for key, cs in allCrossSections.items():
-			if cs.geometryCount <> stemlineSegmentCount:
+		for key, cs in list(allCrossSections.items()):
+			if cs.geometryCount != stemlineSegmentCount:
 				FreeCAD.Console.PrintMessage("Discard for wrong number of segments for '" + str(allCrossSections[key].label) + "'\n")
 				del allCrossSections[key]
 

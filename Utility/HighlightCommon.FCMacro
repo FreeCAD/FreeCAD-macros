@@ -1,12 +1,8 @@
-# -*- coding: utf-8 -*-
-
-from __future__ import unicode_literals
-
 __Name__ = 'Highlight Common parts'
 __Comment__ = 'Compute the common parts between selected shapes'
 __Author__ = 'JMG, galou and other contributors'
-__Version__ = '2.3.2'
-__Date__ = '2021-07-01'
+__Version__ = '2.3.3'
+__Date__ = '2026-12-26'
 __License__ = 'CC0-1.0'
 __Web__ = 'https://freecadweb.org/wiki/Macro_HighlightCommon'
 __Wiki__ = 'https://freecadweb.org/wiki/Macro_HighlightCommon'
@@ -63,6 +59,9 @@ def main():
                 and hasattr(obj, 'Shape')
                 and hasattr(obj, 'getGlobalPlacement')
                 and hasattr(obj, 'Label')):
+            if obj.Shape.isNull():
+                app.Console.PrintWarning(f'{obj.Label} has no shape, ignoring\n')
+                continue
             object_list.append(obj)
 
     # Going through selected objects (object A).
@@ -85,7 +84,12 @@ def main():
             shape_b = object_b.Shape.copy()
             shape_b.Placement = object_b.getGlobalPlacement()
             label_b = object_b.Label
-            common = shape_a.common(shape_b)
+            try:
+                common = shape_a.common(shape_b)
+            except (ValueError, RuntimeError) as e:
+                app.Console.PrintError(
+                    f'Cannot compute the intersection between {label_a} and {label_b}: {e}\n')
+                continue
 
             # Making selected objects transparent.
             if change_transparency:

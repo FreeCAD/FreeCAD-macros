@@ -6,6 +6,7 @@
 __Title__ = '3D Print / Slice'
 __Author__ = 'Damian Łoziński'
 __Version__ = '0.5.0'
+__License__ = 'LGPL-2.0-or-later'
 __Date__ = '2026-10-24'
 __Comment__ = 'Export selected objects to mesh files and open them in a slicing program'
 __Web__ = 'https://github.com/dlozinski/FreeCAD-macros/blob/doc/ImportExport/ExportToSlicer.md'
@@ -83,6 +84,7 @@ class Export2SlicerPreferences:
 
         self.filename = QtGui.QComboBox()
         self.filename.addItems(['Document and selected objects', 'Document only'])
+        self.filename.setToolTip('Existing files with the same name in the output folder are overwritten without confirmation.')
         form.addRow('Filename:', self.filename)
 
         self.folder = QtGui.QLineEdit()

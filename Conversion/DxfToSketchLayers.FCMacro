@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 __Name__ = 'DXF to Sketch Layers'
 __Comment__ = 'DXF loader to a sketch for each layer or color'
 __Author__ = 'Julian Todd'
@@ -34,7 +32,7 @@ def import_and_install(packagename):
         cmdlist = ["pip", "install", packagename, "--user"]
         answer = QtGui.QMessageBox.question(None,
                     tr(__Name__, 'Install %s?' % packagename),
-        	    tr(__Name__, 'Install %s by executing "%s"?' % (packagename, " ".join(cmdlist))))
+        	    tr(__Name__, 'Install {} by executing "{}"?'.format(packagename, " ".join(cmdlist))))
         if answer == QtGui.QMessageBox.StandardButton.Yes:
             import subprocess
             proc = subprocess.Popen(cmdlist, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -156,7 +154,7 @@ def makeentitygroups(dfile):
     entitygroupdict = { }
     makeentitygroupsrecurse(entitygroupdict, dfile, dfile.entities, 1)
     entitygroups = list(entitygroupdict.items())
-    layernameorder = dict((n, i)  for i, n in enumerate(l.dxf.name  for l in dfile.layers))
+    layernameorder = {n: i  for i, n in enumerate(l.dxf.name  for l in dfile.layers)}
     entitygroups.sort(key=lambda X:layernameorder[X[0][0]])
     return entitygroups
 
@@ -268,7 +266,7 @@ def main():
     """Main entry which finds or creates the document and body"""
     fname, fnamefilter = QtGui.QFileDialog.getOpenFileName(parent=FreeCADGui.getMainWindow(), caption='Read a DXF file', filter='*.dxf')
     if fname:
-        FreeCAD.Console.PrintMessage('Parsing file {}'.format(fname))
+        FreeCAD.Console.PrintMessage(f'Parsing file {fname}')
         dfile = ezdxf.readfile(fname)
 
         unitfacmap = {4:1.0} # 4->mm
