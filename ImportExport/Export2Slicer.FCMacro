@@ -23,6 +23,7 @@ import os
 import re
 from subprocess import Popen
 import shlex
+from uuid import uuid4
 
 import FreeCAD as app
 import FreeCADGui as gui
@@ -37,6 +38,10 @@ DEFAULT_OUTPUT_FORMAT = 'amf'
 DEFAULT_OUTPUT_FOLDER = ''
 DEFAULT_ANGULAR_DEFLECTION = 0.07
 DEFAULT_LINEAR_DEFLECTION = 0.1
+DEFLECTION_LIMITS = {
+    'LinearDeflection': ('Linear deflection', app.Base.Precision.confusion(), 'mm'),
+    'AngularDeflection': ('Angular deflection', app.Base.Precision.angular(), 'radians'),
+}
 
 
 def get_string_param(name, default):
@@ -51,10 +56,30 @@ def get_string_param(name, default):
 def get_float_param(name, default):
     """Read a float setting, initializing an unset value with its default."""
     value = MACRO_PARAMS.GetFloat(name)
-    if not value:
+    if value == 0 and MACRO_PARAMS.GetFloat(name, default) == default:
         MACRO_PARAMS.SetFloat(name, default)
         value = default
     return value
+
+
+def validate_deflection(key, value):
+    """Keep invalid settings out of the native mesher, including legacy values."""
+    label, minimum, unit = DEFLECTION_LIMITS[key]
+    if not math.isfinite(value) or value < minimum:
+        raise ValueError(f'{label}: enter a finite value of at least {minimum} {unit}.')
+
+
+def slicer_arguments(command, filename):
+    """Validate the executable and preserve the macro's original command expansion."""
+    try:
+        # Format the program without a filename so placeholders are only allowed in arguments.
+        parts = shlex.split(command)
+        if not parts or not parts[0].format().strip():
+            raise ValueError
+        return shlex.split(command.format(file=filename))
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError) as error:
+        raise ValueError('Slicer command: enter a program name or path, then use "{file}" '
+                         'as an argument, or disable opening the slicer.') from error
 
 
 open_slicer = MACRO_PARAMS.GetBool('OpenSlicer', True)
@@ -123,7 +148,7 @@ class Export2SlicerPreferences:
             self.folder.setText(path)
 
     def loadSettings(self) -> None:
-        """Load current parameters, preserving the precision of mesh tolerances."""
+        """Display the mesh tolerances and other settings as stored by FreeCAD."""
         self.file_format.setEditText(MACRO_PARAMS.GetString('OutputFormat', DEFAULT_OUTPUT_FORMAT))
         self.filename.setCurrentIndex(0 if MACRO_PARAMS.GetBool('IncludeObjectNames', True) else 1)
         self.folder.setText(MACRO_PARAMS.GetString('OutputFolder', DEFAULT_OUTPUT_FOLDER))
@@ -147,6 +172,32 @@ class Export2SlicerPreferences:
             'AngularDeflection': self.angular.text(),
         }
 
+    def save_deflection(self, key, text) -> None:
+        """Save a positive tolerance only if FreeCAD can store it accurately."""
+        label = DEFLECTION_LIMITS[key][0]
+        try:
+            value = float(text)
+        except ValueError:
+            locale = QtCore.QLocale(self.form.locale())
+            locale.setNumberOptions(locale.numberOptions() | QtCore.QLocale.RejectGroupSeparator)
+            value, valid = locale.toDouble(text)
+            if not valid:
+                raise ValueError(f'{label}: enter a number.') from None
+        validate_deflection(key, value)
+
+        # Probe FreeCAD's actual storage precision. Writing and restoring the
+        # original key can round a value loaded from a hand-edited profile.
+        probe = 'DeflectionCheck' + uuid4().hex
+        try:
+            MACRO_PARAMS.SetFloat(probe, value)
+            stored = MACRO_PARAMS.GetFloat(probe)
+        finally:
+            MACRO_PARAMS.RemFloat(probe)
+        if stored != value:
+            raise ValueError(f'{label}: FreeCAD rounds this value to {stored}. '
+                             'Enter that value or use fewer digits.')
+        MACRO_PARAMS.SetFloat(key, value)
+
     def saveSettings(self) -> None:
         """Save valid edits independently; leave unchanged preferences alone."""
         values = self.field_values()
@@ -154,46 +205,31 @@ class Export2SlicerPreferences:
         if not changed:
             return
         errors = []
+        if 'SlicerCommand' in changed:
+            values['SlicerCommand'] = values['SlicerCommand'].strip()
         if values['OpenSlicer'] and changed.intersection({'SlicerCommand', 'OpenSlicer'}):
             try:
-                if not shlex.split(values['SlicerCommand'].strip().format(file='model.3mf')):
-                    raise ValueError('Empty command')
-            except (ValueError, KeyError, IndexError, AttributeError, TypeError):
-                errors.append('Slicer command: enter a valid command using "{file}" for the filename, '
-                              'or disable opening the slicer.')
+                slicer_arguments(values['SlicerCommand'], 'model.3mf')
+            except ValueError as error:
+                errors.append(str(error))
                 changed.difference_update({'SlicerCommand', 'OpenSlicer'})
         for key in changed:
             value = values[key]
-            if key in ('LinearDeflection', 'AngularDeflection'):
+            if key in DEFLECTION_LIMITS:
                 try:
-                    # Keep Python's full-precision/scientific notation and also
-                    # accept the user's decimal separator, without digit grouping.
-                    try:
-                        value = float(value)
-                    except ValueError:
-                        locale = QtCore.QLocale(self.form.locale())
-                        locale.setNumberOptions(locale.numberOptions() | QtCore.QLocale.RejectGroupSeparator)
-                        value, valid = locale.toDouble(value)
-                        if not valid:
-                            raise ValueError('Invalid number')
-                    if not math.isfinite(value) or value <= 0:
-                        raise ValueError('Invalid deflection')
-                except ValueError:
-                    label = 'Linear' if key == 'LinearDeflection' else 'Angular'
-                    errors.append(label + ' deflection: enter a positive, finite number.')
-                    continue
-                MACRO_PARAMS.SetFloat(key, value)
+                    self.save_deflection(key, value)
+                except ValueError as error:
+                    errors.append(str(error))
             elif key in ('IncludeObjectNames', 'OpenSlicer'):
                 MACRO_PARAMS.SetBool(key, value)
             else:
-                value = value.strip()
                 if key == 'OutputFormat':
-                    value = value.lstrip('.')
+                    value = value.strip().lstrip('.')
                     if not re.fullmatch(r'[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*', value):
                         errors.append('Export format: enter a mesh extension, for example 3mf, stl or amf.')
                         continue
                 elif key == 'OutputFolder':
-                    value = os.path.expanduser(value)
+                    value = os.path.expanduser(value.strip())
                 MACRO_PARAMS.SetString(key, value)
         # Reflect saved values, restoring only rejected edits to their prior values.
         # A later Apply on another page must not repeat these warnings.
@@ -235,6 +271,9 @@ def main():
 
     selection = gui.Selection.getSelectionEx()
     objects_to_export = [x.Object for x in selection] or [doc.ActiveObject]
+    if any(obj.TypeId != 'Mesh::Feature' for obj in objects_to_export):
+        validate_deflection('LinearDeflection', linear_deflection)
+        validate_deflection('AngularDeflection', angular_deflection)
     try:
         # Create temporary doc to store meshes so that we don't affect current doc history
         tmp_doc = app.newDocument('meshes_to_export', temp=True)
@@ -260,7 +299,7 @@ def main():
 
     # Launch Slicer with meshes
     if open_slicer:
-        Popen(shlex.split(slicer_cmd.format(file=mesh_path)))
+        Popen(slicer_arguments(slicer_cmd, mesh_path))
     app.Console.PrintMessage(f'Export2Slicer: Objects exported into: {mesh_path}\n')
 
 
