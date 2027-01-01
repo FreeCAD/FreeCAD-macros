@@ -21,14 +21,14 @@
 # 2018 - 2022: schupin
 # 2022 - 2024: SyProLei project (Saarland University)
 # 2025: farahats9
-# 2025 - 2026: s-quirin (former SyProLei project)
+# 2025 - 2027: s-quirin (former SyProLei project)
 #
 
 __Name__ = 'CenterOfMass'
 __Comment__ = 'Compute and show the center of mass for multiple solids'
 __Author__ = 'chupins, s-quirin, farahats9'
 __Version__ = '0.9.0'
-__Date__ = '2026-11-17'
+__Date__ = '2027-01-01'
 __License__ = 'LGPL-3.0-or-later'
 __Web__ = 'https://forum.freecad.org/viewtopic.php?f=24&t=31883'
 __Wiki__ = 'https://wiki.freecad.org/Macro_CenterOfMass'
@@ -145,20 +145,20 @@ class SolidsWidget():
     def __init__(self, parent, solid, sol):
         self.parent = parent
         self.sol = sol
-        if hasattr(solid.ViewObject, 'ShapeColor'):
+        if FREECAD_VERSION < 27 and hasattr(solid.ViewObject, 'ShapeColor'):
+            # deprecated since 27.1
             color = solid.ViewObject.ShapeColor
-        elif hasattr(solid.ViewObject, 'ShapeMaterial'):
-            # FreeCAD 1.1
+        elif FREECAD_VERSION < 27 and hasattr(solid.ViewObject, 'ShapeMaterial'):
+            # FreeCAD 1.1, deprecated since 27.1
             color = solid.ViewObject.ShapeMaterial.DiffuseColor
         elif hasattr(solid.ViewObject, 'ShapeAppearance'):
-            # App::Link in FreeCAD 0.22
             color = solid.ViewObject.ShapeAppearance[0].DiffuseColor
         self.orgColorFC = color
         self.orgColorQT = QtGui.QColor.fromRgbF(*color)
         if hasattr(solid.ViewObject, 'Transparency'):
             self.orgTransparency = solid.ViewObject.Transparency
         elif hasattr(solid.ViewObject, 'ShapeMaterial'):
-            # FreeCAD 1.1
+            # FreeCAD 1.1, deprecated since 27.1
             self.orgTransparency = solid.ViewObject.ShapeMaterial.Transparency
         self.labelC = QtGui.QLabel(' ', parent)
         self.label = QtGui.QLabel(solid.Label, parent)
@@ -1118,8 +1118,8 @@ class CenterofmassWidget(QtGui.QWidget):
         BBoxSolid.Height = boundBoxL[2]
         BBoxSolid.ViewObject.BoundingBox = True
         BBoxSolid.ViewObject.Transparency = 90
-        BBoxSolid.ViewObject.ShapeColor = (0.5, 0.5, 0.5)
         if FREECAD_VERSION < 26:
+            BBoxSolid.ViewObject.ShapeColor = (0.5, 0.5, 0.5)
             BBoxSolid.ViewObject.Visibility = False
         else:
             BBoxSolid.ViewObject.DisplayMode = 'Wireframe'
@@ -1133,7 +1133,7 @@ class CenterofmassWidget(QtGui.QWidget):
         # Sphere to represent the center of masses
         sphere = self.doc.addObject('Part::Sphere', 'CoMTotal')
         sphere.Placement.Base = self.TotalCoM
-        sphere.ViewObject.ShapeColor = (0.6, 0.0, 0.0)
+        self.set_object_color(sphere, (0.6, 0.0, 0.0))
         sphere.ViewObject.LineWidth = 1.0
         CoMObjs.addObject(sphere)
 
@@ -1146,9 +1146,9 @@ class CenterofmassWidget(QtGui.QWidget):
                 sphere.Label = 'CoM_' + g_sel[sol].Label
                 sphere.Placement.Base = self.CoMs[sol]
                 if COLOR_SPHERES:
-                    sphere.ViewObject.ShapeColor = self.solids[sol].orgColorFC
+                    self.set_object_color(sphere, self.solids[sol].orgColorFC)
                 else:
-                    sphere.ViewObject.ShapeColor = (1.0, 1.0, 1.0)
+                    self.set_object_color(sphere, (1.0, 1.0, 1.0))
                 sphere.ViewObject.LineWidth = 1.0
                 CoMObjs.addObject(sphere)
 
@@ -1204,14 +1204,14 @@ class CenterofmassWidget(QtGui.QWidget):
                 if hasattr(g_sel[sol].ViewObject, 'Transparency'):
                     g_sel[sol].ViewObject.Transparency = 25
                 elif hasattr(g_sel[sol].ViewObject, 'ShapeMaterial'):
-                    # FreeCAD 1.1
+                    # FreeCAD 1.1, deprecated since 27.1
                     g_sel[sol].ViewObject.ShapeMaterial.Transparency = 25
         else:
             for sol in range(self.solid_count):
                 if hasattr(g_sel[sol].ViewObject, 'Transparency'):
                     g_sel[sol].ViewObject.Transparency = self.solids[sol].orgTransparency
                 elif hasattr(g_sel[sol].ViewObject, 'ShapeMaterial'):
-                    # FreeCAD 1.1
+                    # FreeCAD 1.1, deprecated since 27.1
                     g_sel[sol].ViewObject.ShapeMaterial.Transparency = self.solids[sol].orgTransparency
 
     def document_is_open(self):
@@ -1276,15 +1276,17 @@ class CenterofmassWidget(QtGui.QWidget):
         if self.document_is_open() and self.checkColorify.isChecked():
             self.coloring()
 
-    def set_object_color(self, name, color):
-        obj = self.doc.getObject(name)
-        if hasattr(obj.ViewObject, 'ShapeColor'):
+    def set_object_color(self, obj, color):
+        """Set obj.ViewObject color. Find obj in document first if it is a str."""
+        if isinstance(obj, str):
+            obj = self.doc.getObject(obj)
+        if FREECAD_VERSION < 27 and hasattr(obj.ViewObject, 'ShapeColor'):
+            # deprecated since 27.1
             obj.ViewObject.ShapeColor = color
-        elif hasattr(obj.ViewObject, 'ShapeMaterial'):
-            # FreeCAD 1.1
+        elif FREECAD_VERSION < 27 and hasattr(obj.ViewObject, 'ShapeMaterial'):
+            # FreeCAD 1.1, deprecated since 27.1
             obj.ViewObject.ShapeMaterial.DiffuseColor = color
         elif hasattr(obj.ViewObject, 'ShapeAppearance'):
-            # App::Link in FreeCAD 0.22 and (deprecated?) in FreeCAD 1.1
             material = obj.ViewObject.ShapeAppearance[0]
             material.DiffuseColor = color
             obj.ViewObject.ShapeAppearance = (material, )    # overwrite tuple
@@ -1386,8 +1388,8 @@ class CenterofmassWidget(QtGui.QWidget):
                 # remove properties set by this macro
                 g_sel[sol].removeProperty('Mat_Name')
                 g_sel[sol].removeProperty('Mat_Density')
-            if FREECAD_VERSION >= 1.1:
-                # Use FreeCAD material system where possible
+            if FREECAD_VERSION >= 1.1 and hasattr(g_sel[sol], 'ShapeMaterial'):
+                # Use FreeCAD material system where possible. Meshes have no ShapeMaterial.
                 if mat_selected == g_sel[sol].ShapeMaterial.Name:
                     continue
                 elif mat_selected in mat_available:
